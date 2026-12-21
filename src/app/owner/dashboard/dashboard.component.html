@@ -1,0 +1,40 @@
+<main class="owner-shell">
+  <section class="owner-header">
+    <div>
+      <p class="eyebrow">Owner dashboard</p>
+      <h1>Campus stall performance at a glance.</h1>
+    </div>
+    <button type="button" class="btn btn-ghost owner-logout" (click)="logout()">Logout</button>
+  </section>
+
+  <section class="stats-grid">
+    <article class="stat-card">
+      <p>Today’s sales</p>
+      <h2>{{ todaysSales | inrCurrency }}</h2>
+    </article>
+    <article class="stat-card">
+      <p>Total orders</p>
+      <h2>{{ totalOrders }}</h2>
+    </article>
+    <article class="stat-card">
+      <p>Popular food</p>
+      <h2>{{ popularFood[0]?.name || 'No data yet' }}</h2>
+    </article>
+  </section>
+
+  <section class="order-summary">
+    <div class="section-title">
+      <h2>Recent orders</h2>
+      <a routerLink="/owner/orders" class="text-link">View all</a>
+    </div>
+    <div class="order-list">
+      <article *ngFor="let order of orders.slice(-3).reverse()" class="order-card">
+        <div>
+          <span class="order-id">{{ order.id }}</span>
+          <p>{{ order.studentName }}</p>
+        </div>
+        <div class="order-total">{{ order.total | inrCurrency }}</div>
+      </article>
+    </div>
+  </section>
+</main>

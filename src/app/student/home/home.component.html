@@ -1,0 +1,79 @@
+<main class="genie-layout">
+  <section class="conversation">
+    <header class="conversation-header">
+      <div>
+        <p class="overline">TWIGGY GENIE</p>
+        <h1>What are you craving?</h1>
+      </div>
+      <span class="status"><i></i> Online</span>
+    </header>
+
+    <div class="message-list" aria-live="polite">
+      <article *ngFor="let message of messages()" [class.user]="message.role === 'user'" class="message">
+        <div class="message-avatar">{{ message.role === 'assistant' ? 'TG' : 'YO' }}</div>
+        <div class="message-body">
+          <p>{{ message.text }}</p>
+          <div class="trace" *ngIf="message.trace?.length">
+            <span *ngFor="let step of message.trace" [class.error]="step.status === 'error'">
+              <i></i>{{ step.tool }}
+            </span>
+          </div>
+        </div>
+      </article>
+      <div class="loading-message" *ngIf="loading()"><span></span><span></span><span></span></div>
+    </div>
+
+    <div class="suggestions" *ngIf="messages().length < 3">
+      <button type="button" *ngFor="let prompt of suggestions" (click)="useSuggestion(prompt)">{{ prompt }}</button>
+    </div>
+
+    <form class="composer" (submit)="send(); $event.preventDefault()">
+      <input
+        [value]="message()"
+        (input)="message.set($any($event.target).value)"
+        placeholder="Ask for food, e.g. vegetarian under ₹300"
+        aria-label="Message Twiggy Genie"
+      />
+      <button type="submit" [disabled]="loading()" aria-label="Send message">↑</button>
+    </form>
+  </section>
+
+  <aside class="cart-panel">
+    <header class="cart-header">
+      <div>
+        <p class="overline">CURRENT ORDER</p>
+        <h2>Your cart</h2>
+      </div>
+      <span class="cart-count">{{ cart.items().length }}</span>
+    </header>
+
+    <div class="cart-empty" *ngIf="!cart.items().length">
+      <div class="empty-icon">◇</div>
+      <h3>Your cart is empty</h3>
+      <p>Ask Genie to find and add a dish.</p>
+    </div>
+
+    <div class="cart-items" *ngIf="cart.items().length">
+      <article *ngFor="let item of cart.items()" class="cart-item">
+        <div class="cart-food">{{ item.name.slice(0, 1) }}</div>
+        <div class="cart-item-info">
+          <h3>{{ item.name }}</h3>
+          <p>{{ item.price | inrCurrency }}</p>
+        </div>
+        <div class="quantity">
+          <button type="button" (click)="cart.updateQuantity(item.itemId || item.id, item.quantity - 1).subscribe()" [disabled]="item.quantity <= 1">−</button>
+          <span>{{ item.quantity }}</span>
+          <button type="button" (click)="cart.addItem(item.itemId || item.id, 1).subscribe()">+</button>
+        </div>
+      </article>
+    </div>
+
+    <div class="cart-summary" *ngIf="cart.items().length">
+      <div><span>Subtotal</span><strong>{{ cart.subtotal() | inrCurrency }}</strong></div>
+      <div><span>Delivery</span><strong>₹40</strong></div>
+      <div><span>Taxes</span><strong>₹{{ (cart.subtotal() * 0.05) | number:'1.0-0' }}</strong></div>
+      <div class="total"><span>Total</span><strong>₹{{ cart.subtotal() + 40 + (cart.subtotal() * 0.05) | number:'1.0-0' }}</strong></div>
+      <button type="button" class="checkout" (click)="preview()">Preview & confirm</button>
+    </div>
+  </aside>
+</main>

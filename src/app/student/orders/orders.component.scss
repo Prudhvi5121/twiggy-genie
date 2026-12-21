@@ -1,0 +1,232 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  padding: 3rem 1.5rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(244, 242, 248, 0.95));
+}
+
+.orders-shell {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.orders-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+}
+
+.orders-header .eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 999px;
+  background: rgba(255, 187, 119, 0.16);
+  color: #d96806;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.85rem;
+}
+
+.orders-header h1 {
+  margin: 0.75rem 0 0;
+  font-size: clamp(2.1rem, 3vw, 2.8rem);
+}
+
+.text-link {
+  color: #ff6a00;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.order-list {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.order-card {
+  padding: 1.75rem;
+  border-radius: 2rem;
+  background: #ffffff;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  box-shadow: 0 36px 90px rgba(17, 17, 17, 0.08);
+}
+
+.order-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+}
+
+.order-id {
+  display: inline-flex;
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(255, 106, 0, 0.12);
+  color: #d96806;
+  font-weight: 700;
+}
+
+.order-status {
+  margin: 0.5rem 0 0;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(255, 187, 119, 0.16);
+  color: #8a4a07;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+
+.order-status.accepted { background: rgba(92, 193, 102, 0.12); color: #2f7f46; }
+.order-status.preparing { background: rgba(74, 144, 226, 0.12); color: #205f99; }
+.order-status.ready { background: rgba(82, 137, 255, 0.12); color: #1f4abe; }
+.order-status.completed { background: rgba(88, 164, 105, 0.12); color: #165b39; }
+.order-status.rejected { background: rgba(214, 69, 69, 0.12); color: #8a1f1f; }
+
+.order-total {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.order-meta {
+  margin: 0 0 1rem;
+  color: #7a7a8a;
+}
+
+.order-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.order-items span {
+  display: inline-flex;
+  padding: 0.55rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(255, 187, 119, 0.16);
+  color: #a05b00;
+  font-size: 0.95rem;
+}
+
+.order-qr-block {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 1rem;
+  align-items: center;
+  padding: 1.25rem;
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(17, 17, 17, 0.08);
+}
+
+.order-qr-text {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.order-qr-text strong {
+  font-size: 0.95rem;
+}
+
+.order-qr-text span {
+  display: block;
+  color: #5d5d6d;
+  font-weight: 700;
+}
+
+.order-qr-block img {
+  width: 100%;
+  border-radius: 1rem;
+}
+
+.feedback-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-radius: 1.75rem;
+  background: #f8f7fb;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+}
+
+.feedback-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.rating-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.star {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 17, 17, 0.1);
+  background: #ffffff;
+  color: #d0d0d8;
+  font-size: 1.25rem;
+}
+
+.star.active {
+  background: linear-gradient(135deg, #ff7a00, #ff4e6d);
+  color: #ffffff;
+}
+
+.feedback-card textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(17, 17, 17, 0.12);
+  resize: vertical;
+}
+
+button.btn-primary {
+  min-height: 52px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff7a00, #ff4e6d);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .order-qr-block {
+    grid-template-columns: 1fr;
+  }
+}
+
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  border-radius: 2rem;
+  background: #ffffff;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+}
+
+.empty-state h2 {
+  margin: 0 0 1rem;
+}
+
+.empty-state p {
+  margin: 0 0 2rem;
+  color: #5c5c70;
+}
+
+.btn.btn-primary {
+  min-height: 52px;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  border: none;
+  color: #ffffff;
+  background: linear-gradient(135deg, #ff7a00, #ff4e6d);
+}

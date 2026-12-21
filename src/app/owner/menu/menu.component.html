@@ -1,0 +1,22 @@
+<main class="owner-shell">
+  <section class="owner-header">
+    <div>
+      <p class="eyebrow">Menu management</p>
+      <h1>Manage stall offerings and inventory.</h1>
+    </div>
+  </section>
+
+  <div class="menu-grid">
+    <article *ngFor="let item of menuItems()" class="menu-card">
+      <div>
+        <span class="tag">{{ item.category }}</span>
+        <h2>{{ item.name }}</h2>
+        <p>{{ item.description }}</p>
+      </div>
+      <div class="menu-footer">
+        <span>{{ item.price | inrCurrency }}</span>
+        <button type="button" [class.offline]="!item.availability" (click)="toggleAvailability(item)">{{ item.availability ? 'Mark out of stock' : 'Mark available' }}</button>
+      </div>
+    </article>
+  </div>
+</main>

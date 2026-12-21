@@ -1,0 +1,32 @@
+<main class="owner-shell">
+  <section class="orders-panel">
+    <div class="orders-header">
+      <div>
+        <p class="eyebrow">Order management</p>
+        <h1>Manage current campus orders.</h1>
+      </div>
+    </div>
+
+    <div class="order-list">
+      <article *ngFor="let order of orders" class="order-card">
+        <div>
+          <span class="order-id">{{ order.id }}</span>
+          <p>{{ order.studentName }} · {{ order.paymentMethod }}</p>
+          <p class="order-meta">{{ order.createdAt | date:'medium' }}</p>
+        </div>
+        <div class="order-status-actions">
+          <span class="status-pill {{ order.status | lowercase }}">{{ order.status }}</span>
+          <div class="status-controls">
+            <button type="button" *ngFor="let status of statuses" class="status-button" [class.active]="order.status === status" (click)="update(order.id, status)">
+              {{ status }}
+            </button>
+          </div>
+        </div>
+        <div class="order-actions-footer">
+          <span class="order-total">{{ order.total | inrCurrency }}</span>
+          <div class="order-badge">{{ order.items.length }} items</div>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>

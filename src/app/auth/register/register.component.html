@@ -1,0 +1,69 @@
+<main class="page-shell">
+  <section class="auth-card">
+    <div class="brand-bar">🍔 FoodPoint</div>
+    <div class="auth-copy">
+      <h1>Create your account.</h1>
+      <p>Join your campus food circle and order ahead in seconds.</p>
+      <p class="helper-text">Use your campus email for faster verification.</p>
+    </div>
+
+    <button class="social-btn" type="button" (click)="signInWithGoogle()">
+      <span class="icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M21.6 12.23c0-.79-.07-1.54-.2-2.27H12v4.3h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.24c1.89-1.74 2.98-4.31 2.98-7.55z"/>
+          <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.43l-3.24-2.5c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H2.98v2.58A10 10 0 0 0 12 22z"/>
+          <path fill="#FBBC05" d="M6.41 13.91A6.02 6.02 0 0 1 6.41 10.1V7.52H2.98A10 10 0 0 0 2 12c0 1.62.39 3.15 1.08 4.49l3.33-2.58z"/>
+          <path fill="#EA4335" d="M12 5.98c1.47 0 2.8.5 3.84 1.49l2.88-2.88A9.95 9.95 0 0 0 12 2a10 10 0 0 0-9.02 5.52l3.43 2.58C7.2 7.74 9.4 5.98 12 5.98z"/>
+        </svg>
+      </span>
+      Continue with Google
+    </button>
+
+    <div class="or-sep"><span>or</span></div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <label>
+        <span>Full name</span>
+        <div class="input-wrap">
+          <span class="input-icon">👤</span>
+          <input formControlName="name" placeholder="Alex Hunter" />
+        </div>
+      </label>
+
+      <label>
+        <span>Email</span>
+        <div class="input-wrap">
+          <span class="input-icon">✉</span>
+          <input formControlName="email" placeholder="you@campus.edu" />
+        </div>
+      </label>
+
+      <label>
+        <span>Password</span>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input [type]="showPassword ? 'text' : 'password'" formControlName="password" placeholder="Create password" />
+          <button type="button" class="toggle-btn" (click)="togglePassword()" aria-label="Toggle password visibility">
+            {{ showPassword ? '🙈' : '👁' }}
+          </button>
+        </div>
+        <div class="strength-row">
+          <div class="strength-bar" [class]="passwordStrengthClass"></div>
+          <span>{{ passwordStrengthLabel }}</span>
+        </div>
+      </label>
+
+      <label class="checkbox-row">
+        <input type="checkbox" formControlName="agreed" />
+        <span>I agree to the Terms & Privacy Policy</span>
+      </label>
+
+      <button type="submit" class="primary">Create account</button>
+      <p class="message success" *ngIf="success">{{ success }}</p>
+      <p class="message error" *ngIf="error">{{ error }}</p>
+    </form>
+    <p class="switch-text">
+      Already registered? <a routerLink="/login">Sign in</a>
+    </p>
+  </section>
+</main>

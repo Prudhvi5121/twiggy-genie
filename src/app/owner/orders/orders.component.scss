@@ -1,0 +1,81 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  padding: 3rem 1.5rem;
+  background: linear-gradient(180deg, #f8f7fb, #f2edf8);
+}
+
+.owner-shell {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.orders-header .eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 999px;
+  background: rgba(255, 187, 119, 0.16);
+  color: #d96806;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.85rem;
+}
+
+.orders-header h1 {
+  margin: 1rem 0 0;
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+}
+
+.order-list {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.order-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.75rem;
+  border-radius: 1.75rem;
+  background: #ffffff;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  box-shadow: 0 24px 60px rgba(17, 17, 17, 0.07);
+}
+
+.order-id {
+  display: inline-flex;
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(255, 106, 0, 0.12);
+  color: #d96806;
+  font-weight: 700;
+}
+
+.order-meta {
+  margin: 0.5rem 0 0;
+  color: #7a7a8a;
+}
+
+.order-actions {
+  display: grid;
+  gap: 1rem;
+  min-width: 240px;
+  align-items: center;
+}
+
+.order-actions select {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(17, 17, 17, 0.12);
+}
+
+.order-total {
+  font-weight: 700;
+}

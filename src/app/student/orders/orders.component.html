@@ -1,0 +1,64 @@
+<main class="orders-shell">
+  <section class="orders-panel">
+    <div class="orders-header">
+      <div>
+        <p class="eyebrow">Orders</p>
+        <h1>Track your recent campus orders.</h1>
+      </div>
+      <a routerLink="/student/home" class="text-link">Back to home</a>
+    </div>
+
+    <div *ngIf="orders.length; else emptyState" class="order-list">
+      <article *ngFor="let order of orders" class="order-card">
+        <div class="order-top">
+          <div>
+            <span class="order-id">{{ order.id }}</span>
+            <p class="order-status {{ order.status | lowercase }}">{{ order.status }}</p>
+          </div>
+          <span class="order-total">{{ order.total | inrCurrency }}</span>
+        </div>
+
+        <div class="progress-bar">
+          <span *ngFor="let step of statusSteps" class="progress-step {{ getProgressClass(order, step) }}">{{ step }}</span>
+        </div>
+
+        <p class="order-meta">{{ order.paymentMethod }} · {{ order.items.length }} items · {{ order.createdAt | date:'mediumDate' }}</p>
+        <div class="order-items">
+          <span *ngFor="let item of order.items">{{ item.name }}</span>
+        </div>
+
+        <div class="order-qr-block">
+          <div class="order-qr-text">
+            <strong>Pickup code</strong>
+            <span>{{ order.pickupCode }}</span>
+          </div>
+          <img *ngIf="qrCodeMap()[order.id]" [src]="qrCodeMap()[order.id]" alt="QR code for {{ order.id }}" />
+        </div>
+
+        <div class="feedback-card" *ngIf="order.status === 'Completed'">
+          <ng-container *ngIf="order.rating; else reviewBlock">
+            <p class="feedback-title">You rated this order</p>
+            <div class="feedback-score">{{ order.rating }}/5</div>
+            <p class="feedback-message">{{ order.review }}</p>
+          </ng-container>
+          <ng-template #reviewBlock>
+            <p class="feedback-title">Rate your pickup experience</p>
+            <div class="rating-controls">
+              <button type="button" *ngFor="let star of [1,2,3,4,5]" class="star" [class.active]="(reviewDrafts[order.id]?.rating ?? 0) >= star" (click)="setRating(order.id, star)">★</button>
+            </div>
+            <textarea rows="4" placeholder="Write a note about your meal..." (input)="setReview(order.id, $any($event.target).value)"></textarea>
+            <button type="button" class="btn btn-primary" (click)="submitReview(order.id)">Submit review</button>
+          </ng-template>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <ng-template #emptyState>
+    <div class="empty-state">
+      <h2>No orders yet</h2>
+      <p>Place your first order and start tracking pickup updates instantly.</p>
+      <a routerLink="/student/menu" class="btn btn-primary">Browse menu</a>
+    </div>
+  </ng-template>
+</main>

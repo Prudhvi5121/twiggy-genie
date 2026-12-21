@@ -1,0 +1,248 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  padding: 2.5rem 1rem;
+  background: linear-gradient(135deg, #fff5eb 0%, #fffdf9 45%, #fef2e7 100%);
+}
+
+.page-shell {
+  width: min(560px, 100%);
+  margin: 0 auto;
+}
+
+.auth-card {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(255, 138, 61, 0.16);
+  box-shadow: 0 24px 70px rgba(80, 32, 7, 0.12);
+  border-radius: 1.6rem;
+  padding: 2rem;
+}
+
+.brand-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.72rem 1rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 138, 61, 0.16), rgba(255, 95, 31, 0.1));
+  color: #cf5a00;
+  font-weight: 800;
+  margin-bottom: 1.25rem;
+}
+
+.auth-copy {
+  margin-bottom: 1.2rem;
+}
+
+.auth-copy h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(2rem, 3vw, 2.55rem);
+  color: #171717;
+}
+
+.auth-copy p {
+  margin: 0;
+  color: #6a625d;
+  line-height: 1.6;
+}
+
+.helper-text {
+  margin-top: 0.35rem !important;
+  color: #a15a16 !important;
+  font-size: 0.92rem;
+}
+
+.social-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #202020;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  margin-bottom: 0.9rem;
+}
+
+.social-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(17, 17, 17, 0.08);
+}
+
+.social-btn .icon {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+}
+
+.social-btn .icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.or-sep {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: #8d8680;
+  margin: 0.2rem 0 1rem;
+}
+
+.or-sep::before,
+.or-sep::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(17, 17, 17, 0.1);
+}
+
+.or-sep span { padding: 0 0.5rem; }
+
+form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+label {
+  display: grid;
+  gap: 0.45rem;
+  font-weight: 600;
+  color: #2c2c2c;
+}
+
+label span {
+  font-size: 0.95rem;
+}
+
+.input-wrap {
+  position: relative;
+}
+
+.input-icon {
+  position: absolute;
+  left: 0.95rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #ff8a00;
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+.toggle-btn {
+  position: absolute;
+  right: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 2.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 17, 17, 0.12);
+  background: #ffffff;
+  color: #171717;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input:focus {
+  outline: none;
+  border-color: rgba(255, 106, 0, 0.6);
+  box-shadow: 0 0 0 4px rgba(255, 106, 0, 0.12);
+}
+
+.strength-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+  color: #8a756c;
+}
+
+.strength-bar {
+  height: 6px;
+  flex: 1;
+  border-radius: 999px;
+  background: #eee2da;
+  overflow: hidden;
+}
+
+.strength-bar::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff8a00, #ff5f1f);
+  transition: width 0.2s ease;
+}
+
+.strength-bar.weak::after { width: 35%; }
+.strength-bar.medium::after { width: 70%; }
+.strength-bar.strong::after { width: 100%; }
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 500;
+  color: #5f574f;
+}
+
+.checkbox-row input {
+  width: 16px;
+  min-height: 16px;
+  padding: 0;
+  accent-color: #ff7a00;
+}
+
+button.primary {
+  min-height: 52px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff7a00, #ff5f1f);
+  color: #ffffff;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+button.primary:hover {
+  transform: translateY(-1px) scale(1.01);
+  box-shadow: 0 10px 24px rgba(255, 95, 31, 0.24);
+}
+
+.message {
+  margin: 0;
+  font-weight: 600;
+}
+
+.message.success {
+  color: #1a7f3e;
+}
+
+.message.error {
+  color: #d04545;
+}
+
+.switch-text {
+  margin-top: 1rem;
+  color: #6a625d;
+}
+
+.switch-text a {
+  color: #d75a00;
+  font-weight: 700;
+  text-decoration: none;
+}

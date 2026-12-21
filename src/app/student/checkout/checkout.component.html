@@ -1,0 +1,36 @@
+<main class="checkout-shell">
+  <section class="checkout-panel">
+    <div class="checkout-header">
+      <div>
+        <p class="eyebrow">Checkout</p>
+        <h1>Choose how you want to pay.</h1>
+      </div>
+      <a routerLink="/student/cart" class="text-link">Back to cart</a>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="checkout-form">
+      <div class="payment-card">
+        <label>
+          <span>Payment method</span>
+          <select formControlName="paymentMethod">
+            <option *ngFor="let method of paymentMethods" [value]="method">{{ method }}</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="summary-card">
+        <h2>Order summary</h2>
+        <p>{{ items.length }} items</p>
+        <div class="summary-row">
+          <span>Total</span>
+          <span>{{ total | inrCurrency }}</span>
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="loading">
+          {{ loading ? 'Placing order…' : 'Place order' }}
+        </button>
+        <p class="success" *ngIf="successMessage">{{ successMessage }}</p>
+        <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+      </div>
+    </form>
+  </section>
+</main>

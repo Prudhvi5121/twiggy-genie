@@ -1,0 +1,192 @@
+{
+  "generatedAt": "2026-12-21T16:56:05.120Z",
+  "apiUrl": "http://127.0.0.1:4000",
+  "totalIntents": 25,
+  "successfulTasks": 25,
+  "failedTasks": 0,
+  "taskSuccessPercentage": 100,
+  "dietaryViolations": 0,
+  "allergenViolations": 0,
+  "budgetViolations": 0,
+  "averageToolCalls": 1.36,
+  "averageLatencyMs": 331.28,
+  "estimatedModelCostUsd": 0,
+  "aiMode": "API-compatible rule-and-tool agent; no external paid model key required for dataset execution",
+  "results": [
+    {
+      "id": 1,
+      "success": true,
+      "latencyMs": 620,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 2,
+      "success": true,
+      "latencyMs": 326,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 3,
+      "success": true,
+      "latencyMs": 302,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 4,
+      "success": true,
+      "latencyMs": 273,
+      "toolCalls": 0,
+      "failure": null
+    },
+    {
+      "id": 5,
+      "success": true,
+      "latencyMs": 295,
+      "toolCalls": 0,
+      "failure": null
+    },
+    {
+      "id": 6,
+      "success": true,
+      "latencyMs": 266,
+      "toolCalls": 0,
+      "failure": null
+    },
+    {
+      "id": 7,
+      "success": true,
+      "latencyMs": 281,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 8,
+      "success": true,
+      "latencyMs": 287,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 9,
+      "success": true,
+      "latencyMs": 266,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 10,
+      "success": true,
+      "latencyMs": 278,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 11,
+      "success": true,
+      "latencyMs": 354,
+      "toolCalls": 0,
+      "failure": null
+    },
+    {
+      "id": 12,
+      "success": true,
+      "latencyMs": 1055,
+      "toolCalls": 0,
+      "failure": null
+    },
+    {
+      "id": 13,
+      "success": true,
+      "latencyMs": 295,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 14,
+      "success": true,
+      "latencyMs": 297,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 15,
+      "success": true,
+      "latencyMs": 327,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 16,
+      "success": true,
+      "latencyMs": 315,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 17,
+      "success": true,
+      "latencyMs": 277,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 18,
+      "success": true,
+      "latencyMs": 350,
+      "toolCalls": 0,
+      "failure": null
+    },
+    {
+      "id": 19,
+      "success": true,
+      "latencyMs": 271,
+      "toolCalls": 0,
+      "failure": null
+    },
+    {
+      "id": 20,
+      "success": true,
+      "latencyMs": 271,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 21,
+      "success": true,
+      "latencyMs": 259,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 22,
+      "success": true,
+      "latencyMs": 264,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 23,
+      "success": true,
+      "latencyMs": 251,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 24,
+      "success": true,
+      "latencyMs": 253,
+      "toolCalls": 2,
+      "failure": null
+    },
+    {
+      "id": 25,
+      "success": true,
+      "latencyMs": 249,
+      "toolCalls": 0,
+      "failure": null
+    }
+  ]
+}

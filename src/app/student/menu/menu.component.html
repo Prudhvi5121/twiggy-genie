@@ -1,0 +1,204 @@
+<main class="menu-page">
+  <header class="menu-header" aria-label="Primary navigation">
+    <div class="header-brand">
+      <a routerLink="/student/menu" class="brand-logo"><strong>Food</strong><span>Point</span></a>
+      <nav class="header-nav" aria-label="Student navigation">
+        <a routerLink="/student/menu" class="active">Menu</a>
+        <a routerLink="/student/orders">Orders</a>
+        <a routerLink="/student/profile">Profile</a>
+      </nav>
+    </div>
+
+    <div class="header-actions">
+      <a routerLink="/student/cart" class="icon-button" aria-label="View cart">
+        <span aria-hidden="true">🛒</span>
+        <span class="icon-badge">{{ cartCount() }}</span>
+      </a>
+      <button type="button" class="icon-button" aria-label="Toggle theme">🌙</button>
+      <a routerLink="/student/profile" class="profile-pill">Profile</a>
+    </div>
+  </header>
+
+  <section class="hero-banner" aria-labelledby="menu-title">
+    <div class="hero-copy">
+      <p class="eyebrow">Campus central stall</p>
+      <h1 id="menu-title">Fresh meals, fast pickup, premium flavor.</h1>
+      <p class="hero-description">Order from the best campus kitchen. Browse trending dishes, track your cart, and enjoy contactless pickup in just a few taps.</p>
+
+      <div class="hero-actions">
+        <a href="#menu" class="button primary">Explore Menu</a>
+        <button type="button" class="button secondary" *ngIf="heroItem() as item" (click)="addToCart(item)">Today's Special</button>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat-card">
+          <span aria-hidden="true">⭐</span>
+          <strong>Top Rated</strong>
+          <small>Campus favourite</small>
+        </div>
+        <div class="stat-card">
+          <span aria-hidden="true">⚡</span>
+          <strong>Fast Pickup</strong>
+          <small>12–15 min ready</small>
+        </div>
+        <div class="stat-card">
+          <span aria-hidden="true">🔥</span>
+          <strong>20% OFF</strong>
+          <small>Student exclusive</small>
+        </div>
+      </div>
+    </div>
+
+    <aside class="hero-panel" *ngIf="heroItem() as item">
+      <div class="hero-panel-image">
+        <img [src]="item.image || placeholderImage" [alt]="item.name" loading="lazy" (error)="onImageError($event)" />
+        <span class="hero-panel-badge">Today's special</span>
+      </div>
+      <div class="hero-panel-copy">
+        <span class="hero-category">{{ item.category }}</span>
+        <h2>{{ item.name }}</h2>
+        <p>{{ item.description }}</p>
+        <div class="hero-panel-meta">
+          <span aria-hidden="true">⭐ {{ item.rating }}</span>
+          <span aria-hidden="true">·</span>
+          <span aria-hidden="true">⏱️ 12–15 min</span>
+        </div>
+        <div class="hero-panel-footer">
+          <strong>{{ item.price | inrCurrency }}</strong>
+          <button type="button" class="button primary" (click)="addToCart(item)">Order Now</button>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="section-block search-panel" aria-labelledby="search-heading">
+    <div class="section-heading">
+      <div>
+        <p class="kicker">Search your craving</p>
+        <h2 id="search-heading">Find dishes, drinks, and specials</h2>
+      </div>
+    </div>
+    <label class="search-input" aria-label="Search menu">
+      <span aria-hidden="true">🔍</span>
+      <input type="search" placeholder="Search dishes, drinks, and more" [value]="search()" (input)="search.set($any($event.target).value)" />
+    </label>
+  </section>
+
+  <section class="section-block categories-section" aria-labelledby="category-heading">
+    <div class="section-heading">
+      <div>
+        <p class="kicker">Explore the menu</p>
+        <h2 id="category-heading">What are you craving?</h2>
+      </div>
+    </div>
+
+    <div class="category-chips" role="list" aria-label="Menu categories">
+      <button *ngFor="let cat of categories()" type="button" role="listitem" [class.active]="category() === cat" [attr.aria-pressed]="category() === cat" (click)="category.set(cat)">
+        <span aria-hidden="true">{{ categoryIcon(cat) }}</span>
+        {{ cat }}
+      </button>
+    </div>
+  </section>
+
+  <section class="section-block popular-section" *ngIf="featuredItems().length" aria-labelledby="popular-heading">
+    <div class="section-heading">
+      <div>
+        <p class="kicker">Handpicked for you</p>
+        <h2 id="popular-heading">Popular picks</h2>
+      </div>
+      <span class="muted">Swipe to explore</span>
+    </div>
+
+    <div class="popular-track">
+      <article *ngFor="let item of featuredItems()" class="popular-card">
+        <div class="popular-image">
+          <img [src]="item.image || placeholderImage" [alt]="item.name" loading="lazy" (error)="onImageError($event)" />
+              <span class="badge">{{ item.category }}</span>
+          <span class="rating-chip" aria-hidden="true">⭐ {{ item.rating }}</span>
+        </div>
+        <div class="popular-card-body">
+          <h3>{{ item.name }}</h3>
+          <p>{{ item.description }}</p>
+          <div class="popular-card-footer">
+            <strong>{{ item.price | inrCurrency }}</strong>
+            <button type="button" class="button small" (click)="addToCart(item)">Add +</button>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section-block categories-section" aria-labelledby="category-heading">
+    <div class="section-heading">
+      <div>
+        <p class="kicker">Explore the menu</p>
+        <h2 id="category-heading">What are you craving?</h2>
+      </div>
+    </div>
+
+    <div class="category-chips" role="list" aria-label="Menu categories">
+      <button *ngFor="let cat of categories()" type="button" role="listitem" [class.active]="category() === cat" [attr.aria-pressed]="category() === cat" (click)="category.set(cat)">
+        <span aria-hidden="true">{{ categoryIcon(cat) }}</span>
+        {{ cat }}
+      </button>
+    </div>
+  </section>
+
+  <section class="section-block menu-grid-section" id="menu" aria-labelledby="food-heading">
+    <div class="section-heading">
+      <div>
+        <p class="kicker">Freshly prepared</p>
+        <h2 id="food-heading">Full menu</h2>
+      </div>
+      <p class="muted">{{ filteredMenu().length }} items</p>
+    </div>
+
+    <div *ngIf="filteredMenu().length; else emptyMenu" class="items-grid">
+      <article *ngFor="let item of filteredMenu()" class="food-card" [class.sold-out]="!item.availability">
+        <div class="food-image">
+          <img [src]="item.image || placeholderImage" [alt]="item.name" loading="lazy" (error)="onImageError($event)" />
+          <span class="food-category">{{ item.category }}</span>
+          <button type="button" class="heart" [class.active]="isFavourite(item.id)" [attr.aria-label]="isFavourite(item.id) ? 'Remove ' + item.name + ' from favourites' : 'Add ' + item.name + ' to favourites'" (click)="toggleFavourite(item.id)">
+            {{ isFavourite(item.id) ? '♥' : '♡' }}
+          </button>
+          <span *ngIf="!item.availability" class="sold-label">Sold out</span>
+        </div>
+
+        <div class="food-body">
+          <h3>{{ item.name }}</h3>
+          <p class="description">{{ item.description }}</p>
+          <div class="food-meta">
+            <span aria-hidden="true">⭐ {{ item.rating }}</span>
+            <span aria-hidden="true">⏱️ 12–15 min</span>
+          </div>
+          <div class="food-footer">
+            <strong>{{ item.price | inrCurrency }}</strong>
+            <button type="button" (click)="addToCart(item)" [disabled]="!item.availability">{{ item.availability ? 'Add +' : 'Unavailable' }}</button>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <ng-template #emptyMenu>
+      <div class="empty-state">
+        <span aria-hidden="true">🍽️</span>
+        <h3>No matches found</h3>
+        <p>Try another dish or choose a different category.</p>
+        <button type="button" class="button secondary" (click)="search.set(''); category.set('All')">Clear filters</button>
+      </div>
+    </ng-template>
+  </section>
+
+  <footer class="menu-footer">
+    <div class="footer-brand">
+      <strong>Food<span>Point</span></strong>
+      <p>Fresh food, right on campus.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Footer links">
+      <a routerLink="/student/menu">Menu</a>
+      <a routerLink="/student/orders">Orders</a>
+      <a routerLink="/student/profile">Profile</a>
+    </nav>
+    <p class="footer-copy">Campus Central Stall · Open 8 AM–8 PM</p>
+  </footer>
+</main>

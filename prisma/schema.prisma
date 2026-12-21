@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("student")
+  createdAt    DateTime @default(now())
+  profile      UserProfile?
+  addresses    Address[]
+  cart         Cart?
+  orders       Order[]
+  confirmations OrderConfirmation[]
+  conversations Conversation[]
+}
+
+model UserProfile {
+  id       String @id @default(cuid())
+  userId   String @unique
+  diet     String @default("veg")
+  allergens String @default("[]")
+  city     String @default("Bengaluru")
+  budget   Int    @default(500)
+  address  String @default("")
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Address {
+  id      String @id @default(cuid())
+  userId  String
+  label   String
+  line1   String
+  city    String
+  lat     Float?
+  lng     Float?
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Restaurant {
+  id          String @id
+  name        String
+  city        String
+  cuisine     String
+  description String @default("")
+  lat         Float
+  lng         Float
+  rating      Float
+  openHours   String @default("")
+  isOpen      Boolean @default(true)
+  priceBand   Int
+  dishes      Dish[]
+}
+
+model Dish {
+  id           String @id
+  restaurantId String
+  name         String
+  description  String @default("")
+  vegType      String
+  jainFriendly Boolean @default(false)
+  spiceLevel   Int
+  allergens    String
+  price        Int
+  prepMinutes  Int
+  rating       Float
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+
+  @@index([restaurantId])
+  @@index([vegType])
+  @@index([price])
+}
+
+model Cart {
+  id        String @id @default(cuid())
+  userId    String @unique
+  updatedAt DateTime @updatedAt
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+}
+
+model CartItem {
+  id       String @id @default(cuid())
+  cartId   String
+  dishId   String
+  quantity Int
+  cart     Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dish     Dish @relation(fields: [dishId], references: [id])
+
+  @@unique([cartId, dishId])
+}
+
+model Order {
+  id          String @id @default(cuid())
+  userId      String
+  status      String @default("PLACED")
+  subtotal    Int
+  deliveryFee Int
+  taxes       Int
+  total       Int
+  etaMinutes  Int
+  restaurantId String
+  paymentMethod String @default("Online")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       OrderItem[]
+  statusHistory OrderStatusHistory[]
+}
+
+model OrderItem {
+  id       String @id @default(cuid())
+  orderId  String
+  dishId   String
+  name     String
+  price    Int
+  quantity Int
+  order    Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish     Dish @relation(fields: [dishId], references: [id])
+}
+
+model OrderStatusHistory {
+  id        String @id @default(cuid())
+  orderId   String
+  status    String
+  createdAt DateTime @default(now())
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model OrderConfirmation {
+  id        String @id
+  userId    String
+  cartHash  String
+  snapshot  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id        String @id @default(cuid())
+  userId    String
+  title     String @default("New conversation")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  ConversationMessage[]
+}
+
+model ConversationMessage {
+  id             String @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  toolTrace      String @default("[]")
+  createdAt      DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
