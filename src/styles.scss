@@ -900,3 +900,136 @@ app-home .btn-secondary {
   border-color: var(--border) !important;
   color: var(--text-primary) !important;
 }
+
+app-menu .hero-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.72fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 68px);
+  margin-top: 26px;
+  padding: clamp(24px, 4vw, 52px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 90% 8%, rgba(255, 138, 61, 0.12), transparent 38%), #12161f;
+}
+
+app-menu .hero-copy { max-width: 700px; }
+app-menu :is(.eyebrow, .kicker) {
+  margin: 0;
+  color: #ff9a57;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+app-menu .eyebrow { display: flex; align-items: center; gap: 9px; }
+app-menu .eyebrow span { color: #ff9a57; font-size: 1rem; }
+app-menu .hero-banner h1 {
+  max-width: 680px;
+  margin: 18px 0 14px;
+  color: #f8f5f0;
+  font-size: clamp(2.2rem, 4.7vw, 4.3rem);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1.02;
+}
+app-menu .hero-banner h1 em { color: #ff9a57; font-style: normal; }
+app-menu .hero-description { max-width: 540px; margin: 0; color: #b6bbc5; font-size: 0.98rem; line-height: 1.7; }
+app-menu .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 25px; }
+app-menu .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 17px;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  font-weight: 750;
+  text-decoration: none;
+  transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+app-menu .button:hover { transform: translateY(-1px); }
+app-menu .button.primary { border: 1px solid #ff8a3d; background: #ff8a3d; color: #24160e; }
+app-menu .button.primary:hover { background: #ffa15e; }
+app-menu .hero-assurance { color: #b5bbc5; font-size: 0.76rem; }
+app-menu .hero-assurance span { margin-right: 5px; color: #a7e4a0; }
+app-menu .hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  margin-top: 34px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+app-menu .hero-stats div { display: grid; gap: 3px; }
+app-menu .hero-stats strong { color: #f4f1ed; font-size: 0.95rem; }
+app-menu .hero-stats span { color: #969ca8; font-size: 0.72rem; }
+
+app-menu .menu-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 76px;
+  margin: 0 calc(clamp(20px, 4vw, 56px) * -1);
+  padding: 12px clamp(20px, 4vw, 56px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(12, 15, 22, 0.94);
+  backdrop-filter: blur(16px);
+}
+app-menu :is(.brand-logo, .footer-brand) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #f8f6f2;
+  font-size: 1.02rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+app-menu :is(.brand-logo, .footer-brand) strong { color: #ff8a3d; }
+app-menu .brand-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #ff8a3d;
+  color: #17120f;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+app-menu :is(.hero-panel-badge, .popular-category) { z-index: 3; }
+app-menu .header-note { color: #a7abb5; font-size: 0.86rem; }
+app-menu .cart-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 5px 7px 5px 14px;
+  border: 1px solid #303540;
+  border-radius: 10px;
+  background: #171b24;
+  color: #f5f2ee;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+app-menu .cart-button:hover { border-color: #ff8a3d; background: #20242e; }
+app-menu .cart-count {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: #ff8a3d;
+  color: #21150f;
+  font-size: 0.78rem;
+  font-weight: 850;
+}

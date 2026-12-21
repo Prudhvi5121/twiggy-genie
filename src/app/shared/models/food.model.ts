@@ -3,11 +3,13 @@ export interface FoodItem {
   name: string;
   description: string;
   price: number;
-  category: 'Breakfast' | 'Lunch' | 'Snacks' | 'Drinks';
+  category: string;
   rating: number;
   image: string;
   availability: boolean;
   isSpecial?: boolean;
+  vegType?: string;
+  prepMinutes?: number;
 }
 
 export interface CartItem extends FoodItem {

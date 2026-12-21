@@ -15,6 +15,10 @@ Twiggy Genie is an AI-powered food ordering application built from the existing 
 - Eight MCP tools on `/mcp`
 - Agent chat endpoint with real tool calls and visible traces
 - Premium dark responsive three-panel interface
+- Curated local food photography with lazy-loaded images and graceful fallbacks
+- Responsive menu cards with cuisine/diet details, search, filters, and incremental loading
+
+The food photos in `public/food-photos/` are bundled from Unsplash and served locally, so the menu does not depend on a third-party image host at runtime.
 
 ## Technology
 

@@ -142,6 +142,8 @@ app.get('/api/menu', async (_req, res) => {
     price: dish.price,
     category: dish.restaurant.cuisine,
     rating: dish.rating,
+    vegType: dish.vegType,
+    prepMinutes: dish.prepMinutes,
     image: '',
     availability: dish.restaurant.isOpen,
     isSpecial: dish.rating >= 4.5
@@ -159,6 +161,8 @@ app.get('/api/menu/:id', async (req, res) => {
     price: dish.price,
     category: dish.restaurant.cuisine,
     rating: dish.rating,
+    vegType: dish.vegType,
+    prepMinutes: dish.prepMinutes,
     image: '',
     availability: dish.restaurant.isOpen
   });
