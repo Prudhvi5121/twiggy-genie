@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../shared/services/auth.service';
 import { ThemeService } from '../../shared/services/theme.service';
 
@@ -45,8 +46,10 @@ export class LoginComponent {
     this.loading = true;
 
     this.auth.loginWithEmailPassword(identifier, password).pipe(
-      catchError(() => {
-        this.error = 'Unable to sign in. Check your email and password and try again.';
+      catchError((error: HttpErrorResponse) => {
+        this.error = error.status === 401
+          ? 'Invalid email or password. Register a new Twiggy Genie account if you do not have one yet.'
+          : error.error?.error || 'Unable to sign in. Check that the backend is running on port 4000.';
         this.loading = false;
         return of(null);
       })

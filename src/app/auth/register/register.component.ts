@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../shared/services/auth.service';
 
 @Component({
@@ -24,7 +25,7 @@ export class RegisterComponent {
     this.form = this.fb.group({
       name: ['', Validators.required],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required, Validators.minLength(8)]],
       agreed: [false, Validators.requiredTrue]
     });
 
@@ -69,8 +70,8 @@ export class RegisterComponent {
     const { name, email, password } = this.form.value;
 
     this.auth.register(name, email, password).pipe(
-      catchError(() => {
-        this.error = 'Registration failed. Please try again with a different email.';
+      catchError((error: HttpErrorResponse) => {
+        this.error = error.error?.error || 'Registration failed. Please try again with a different email.';
         return of(null);
       })
     ).subscribe((result) => {
