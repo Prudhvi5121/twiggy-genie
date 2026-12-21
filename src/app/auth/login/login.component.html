@@ -1,10 +1,10 @@
 <main class="login-shell">
   <section class="login-card">
     <div class="brand-panel">
-      <div class="brand-mark">FP</div>
+      <div class="brand-mark">TG</div>
       <div>
-        <h2>FoodPoint</h2>
-        <p>Campus food, <span>faster</span>.</p>
+        <h2>Twiggy Genie</h2>
+        <p>AI food ordering, <span>personalized</span>.</p>
       </div>
     </div>
 
@@ -14,10 +14,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 3l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8L5 8.1l4.8-.7L12 3z" fill="currentColor"/>
           </svg>
-          For Campus Students
+          AI-powered ordering
         </div>
-        <h1>Welcome to FoodPoint</h1>
-        <p>Order fast, skip the queue, and grab your favorite meal between classes.</p>
+        <h1>Welcome to Twiggy Genie</h1>
+        <p>Discover compatible dishes, plan your order, and confirm safely in one conversation.</p>
         <div class="food-illustration" aria-hidden="true">
           <svg viewBox="0 0 220 180">
             <rect x="24" y="42" width="172" height="96" rx="28" fill="#ffebd1"/>
@@ -41,28 +41,12 @@
           </button>
         </div>
 
-        <div class="socials">
-          <button class="social google" type="button" (click)="signInWithGoogle()">
-            <span class="icon">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M21.6 12.23c0-.79-.07-1.54-.2-2.27H12v4.3h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.24c1.89-1.74 2.98-4.31 2.98-7.55z"/>
-                <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.43l-3.24-2.5c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H2.98v2.58A10 10 0 0 0 12 22z"/>
-                <path fill="#FBBC05" d="M6.41 13.91A6.02 6.02 0 0 1 6.41 10.1V7.52H2.98A10 10 0 0 0 2 12c0 1.62.39 3.15 1.08 4.49l3.33-2.58z"/>
-                <path fill="#EA4335" d="M12 5.98c1.47 0 2.8.5 3.84 1.49l2.88-2.88A9.95 9.95 0 0 0 12 2a10 10 0 0 0-9.02 5.52l3.43 2.58C7.2 7.74 9.4 5.98 12 5.98z"/>
-              </svg>
-            </span>
-            Continue with Google
-          </button>
-        </div>
-
-        <div class="or-sep"><span>or</span></div>
-
         <form [formGroup]="form" (ngSubmit)="submit()" class="form">
           <label class="field">
             <span class="label">Email address</span>
             <div class="input-wrap">
               <span class="input-icon">✉</span>
-              <input formControlName="identifier" placeholder="Enter your campus email" />
+              <input formControlName="identifier" placeholder="Enter your email" />
             </div>
           </label>
 
@@ -82,7 +66,7 @@
           <p class="success" *ngIf="success">{{ success }}</p>
         </form>
 
-        <p class="trust-line">🔒 Your data is safe with FoodPoint</p>
+        <p class="trust-line">Secure JWT-authenticated session</p>
         <p class="bottom">
           New here?
           <a routerLink="/register">Create account</a>

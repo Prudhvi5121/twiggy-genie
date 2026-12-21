@@ -1,5 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { Router, NavigationEnd } from '@angular/router';
+import { filter } from 'rxjs';
 import { ThemeService } from './shared/services/theme.service';
 import { AuthService } from './shared/services/auth.service';
 import { CartService } from './shared/services/cart.service';
@@ -9,7 +11,8 @@ import { CartService } from './shared/services/cart.service';
   standalone: true,
   imports: [RouterOutlet, RouterLink],
   template: `
-    <main class="twiggy-shell">
+    <main class="twiggy-shell" [class.auth-shell]="isAuthPage()">
+      @if (!isAuthPage()) {
       <aside class="app-sidebar">
         <a routerLink="/student" class="brand" aria-label="Twiggy Genie home">
           <span class="brand-mark">TG</span>
@@ -27,14 +30,25 @@ import { CartService } from './shared/services/cart.service';
           <button type="button" (click)="auth.logout()" class="side-link"><span class="nav-icon">↗</span> Sign out</button>
         </div>
       </aside>
+      }
       <section class="app-content"><router-outlet></router-outlet></section>
     </main>
   `,
   styleUrls: ['./app.scss']
 })
 export class App {
-  protected readonly title = signal('FoodPoint');
+  protected readonly title = signal('Twiggy Genie');
+  readonly isAuthPage = signal(false);
   protected readonly cartCount = computed(() => this.cart.items().reduce((total, item) => total + item.quantity, 0));
   protected readonly initials = computed(() => (this.auth.currentUserValue?.name || 'U').trim().slice(0, 1).toUpperCase());
-  constructor(public theme: ThemeService, public auth: AuthService, private cart: CartService) { document.documentElement.dataset['theme'] = theme.theme(); }
+  constructor(public theme: ThemeService, public auth: AuthService, private cart: CartService, private router: Router) {
+    document.documentElement.dataset['theme'] = theme.theme();
+    document.title = 'Twiggy Genie';
+    const updateAuthPage = () => {
+      const path = this.router.url.split('?')[0].split('#')[0];
+      this.isAuthPage.set(['/login', '/register', '/forgot-password'].includes(path));
+    };
+    updateAuthPage();
+    this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe(updateAuthPage);
+  }
 }
