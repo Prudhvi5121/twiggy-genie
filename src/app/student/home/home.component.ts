@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -16,6 +16,7 @@ import { InrCurrencyPipe } from '../../shared/pipes/currency-inr.pipe';
   styleUrls: ['./home.component.scss']
 })
 export class HomeComponent {
+  @ViewChild('messageList') messageList?: ElementRef<HTMLDivElement>;
   menuItems = signal<FoodItem[]>([]);
   search = signal('');
   selectedCategory = signal('All');
@@ -92,6 +93,7 @@ export class HomeComponent {
         }]);
         this.loading.set(false);
         this.cart.refreshCart().subscribe({ error: () => undefined });
+        this.scrollToLatest();
       },
       error: (error) => {
         this.messages.update((messages) => [...messages, {
@@ -99,7 +101,15 @@ export class HomeComponent {
           text: error.error?.error || 'The Genie could not complete that request.'
         }]);
         this.loading.set(false);
+        this.scrollToLatest();
       }
+    });
+  }
+
+  private scrollToLatest(): void {
+    setTimeout(() => {
+      const element = this.messageList?.nativeElement;
+      if (element) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
     });
   }
 

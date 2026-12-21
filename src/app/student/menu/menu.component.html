@@ -1,7 +1,7 @@
 <main class="menu-page">
   <header class="menu-header" aria-label="Primary navigation">
     <div class="header-brand">
-      <a routerLink="/student/menu" class="brand-logo"><strong>Food</strong><span>Point</span></a>
+      <a routerLink="/student/menu" class="brand-logo"><strong>Twiggy</strong><span>Genie</span></a>
       <nav class="header-nav" aria-label="Student navigation">
         <a routerLink="/student/menu" class="active">Menu</a>
         <a routerLink="/student/orders">Orders</a>
@@ -21,9 +21,9 @@
 
   <section class="hero-banner" aria-labelledby="menu-title">
     <div class="hero-copy">
-      <p class="eyebrow">Campus central stall</p>
+      <p class="eyebrow">Official restaurant collection</p>
       <h1 id="menu-title">Fresh meals, fast pickup, premium flavor.</h1>
-      <p class="hero-description">Order from the best campus kitchen. Browse trending dishes, track your cart, and enjoy contactless pickup in just a few taps.</p>
+      <p class="hero-description">Browse restaurants and dishes, check dietary compatibility, and keep your cart visible while you explore.</p>
 
       <div class="hero-actions">
         <a href="#menu" class="button primary">Explore Menu</a>
@@ -34,17 +34,17 @@
         <div class="stat-card">
           <span aria-hidden="true">⭐</span>
           <strong>Top Rated</strong>
-          <small>Campus favourite</small>
+          <small>Highly rated</small>
         </div>
         <div class="stat-card">
           <span aria-hidden="true">⚡</span>
-          <strong>Fast Pickup</strong>
-          <small>12–15 min ready</small>
+          <strong>Live ETA</strong>
+          <small>Preparation + travel</small>
         </div>
         <div class="stat-card">
           <span aria-hidden="true">🔥</span>
-          <strong>20% OFF</strong>
-          <small>Student exclusive</small>
+          <strong>Safe cart</strong>
+          <small>Diet + allergen checked</small>
         </div>
       </div>
     </div>
@@ -82,22 +82,6 @@
       <span aria-hidden="true">🔍</span>
       <input type="search" placeholder="Search dishes, drinks, and more" [value]="search()" (input)="search.set($any($event.target).value)" />
     </label>
-  </section>
-
-  <section class="section-block categories-section" aria-labelledby="category-heading">
-    <div class="section-heading">
-      <div>
-        <p class="kicker">Explore the menu</p>
-        <h2 id="category-heading">What are you craving?</h2>
-      </div>
-    </div>
-
-    <div class="category-chips" role="list" aria-label="Menu categories">
-      <button *ngFor="let cat of categories()" type="button" role="listitem" [class.active]="category() === cat" [attr.aria-pressed]="category() === cat" (click)="category.set(cat)">
-        <span aria-hidden="true">{{ categoryIcon(cat) }}</span>
-        {{ cat }}
-      </button>
-    </div>
   </section>
 
   <section class="section-block popular-section" *ngIf="featuredItems().length" aria-labelledby="popular-heading">
@@ -189,16 +173,24 @@
     </ng-template>
   </section>
 
+  <aside class="live-cart-peek" *ngIf="cartCount()" aria-label="Live cart">
+    <div>
+      <span>{{ cartCount() }} {{ cartCount() === 1 ? 'item' : 'items' }}</span>
+      <strong>{{ cart.subtotal() | inrCurrency }}</strong>
+    </div>
+    <a routerLink="/student/cart">View cart</a>
+  </aside>
+
   <footer class="menu-footer">
     <div class="footer-brand">
-      <strong>Food<span>Point</span></strong>
-      <p>Fresh food, right on campus.</p>
+      <strong>Twiggy<span>Genie</span></strong>
+      <p>Personalized food ordering, powered by your preferences.</p>
     </div>
     <nav class="footer-nav" aria-label="Footer links">
       <a routerLink="/student/menu">Menu</a>
       <a routerLink="/student/orders">Orders</a>
       <a routerLink="/student/profile">Profile</a>
     </nav>
-    <p class="footer-copy">Campus Central Stall · Open 8 AM–8 PM</p>
+    <p class="footer-copy">120 official restaurants · Live cart · Secure checkout</p>
   </footer>
 </main>

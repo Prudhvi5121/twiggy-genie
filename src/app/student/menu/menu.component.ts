@@ -19,7 +19,7 @@ export class MenuComponent {
   readonly cartCount = computed(() => this.cart.items().reduce((total, item) => total + item.quantity, 0));
   filteredMenu = computed(() => this.menuItems().filter((item) => { const query = this.search().toLowerCase(); return (item.name.toLowerCase().includes(query) || item.description.toLowerCase().includes(query)) && (this.category() === 'All' || item.category === this.category()); }));
 
-  constructor(private menuService: MenuService, private cart: CartService, private route: ActivatedRoute) {
+  constructor(private menuService: MenuService, public cart: CartService, private route: ActivatedRoute) {
     this.menuService.getMenu().subscribe((items) => this.menuItems.set(items));
     this.route.queryParamMap.subscribe((params) => this.category.set(params.get('category') || 'All'));
     this.cart.refreshCart().subscribe({ error: () => this.cart.reset() });

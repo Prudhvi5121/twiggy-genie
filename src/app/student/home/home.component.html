@@ -8,7 +8,7 @@
       <span class="status"><i></i> Online</span>
     </header>
 
-    <div class="message-list" aria-live="polite">
+    <div class="message-list" #messageList aria-live="polite">
       <article *ngFor="let message of messages()" [class.user]="message.role === 'user'" class="message">
         <div class="message-avatar">{{ message.role === 'assistant' ? 'TG' : 'YO' }}</div>
         <div class="message-body">
