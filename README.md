@@ -139,3 +139,7 @@ The local Prisma SQLite database is `prisma/dev.db`. Production PostgreSQL is su
 - Voice, WebSocket live tracking, and group ordering are not implemented.
 - Deployment URLs and repository URLs require the user’s accounts and credentials.
 
+## Production deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the verified deployment configuration. Deployment is not automatic and requires a hosted PostgreSQL database plus separately configured frontend and backend URLs.
+
