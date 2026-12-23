@@ -17,7 +17,6 @@ import { InrCurrencyPipe } from '../../shared/pipes/currency-inr.pipe';
 export class OrdersComponent {
   statusSteps: OrderStatus[] = ['Pending', 'Accepted', 'Preparing', 'Ready', 'Completed'];
   qrCodeMap = signal<Record<string, string>>({});
-  reviewDrafts: Record<string, { rating: number; review: string } | undefined> = {};
 
   constructor(private order: OrderService, public auth: AuthService) {
     this.order.refreshOrders().subscribe();
@@ -45,21 +44,4 @@ export class OrdersComponent {
     return stepIndex <= currentIndex ? 'active' : '';
   }
 
-  setRating(orderId: string, rating: number): void {
-    this.reviewDrafts[orderId] = { ...(this.reviewDrafts[orderId] ?? { rating: 5, review: '' }), rating };
-  }
-
-  setReview(orderId: string, review: string): void {
-    this.reviewDrafts[orderId] = { ...(this.reviewDrafts[orderId] ?? { rating: 5, review: '' }), review };
-  }
-
-  submitReview(orderId: string): void {
-    const draft = this.reviewDrafts[orderId];
-    if (!draft || !draft.review.trim()) {
-      return;
-    }
-    this.order.submitReview(orderId, draft.rating, draft.review.trim()).subscribe(() => {
-      this.order.refreshOrders().subscribe();
-    });
-  }
 }

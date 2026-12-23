@@ -54,6 +54,53 @@
     <span class="search-caption">A good meal is just a search away.</span>
   </section>
 
+  <section class="menu-filters" aria-label="Filter and sort dishes">
+    <label>
+      <span>Diet</span>
+      <select [value]="dietFilter()" (change)="dietFilter.set($any($event.target).value)">
+        <option value="All">All diets</option>
+        <option value="veg">Vegetarian</option>
+        <option value="egg">Egg</option>
+        <option value="nonveg">Non-vegetarian</option>
+      </select>
+    </label>
+    <label>
+      <span>Max price</span>
+      <select [value]="maxPrice() ?? ''" (change)="maxPrice.set($any($event.target).value ? +$any($event.target).value : null)">
+        <option value="">Any price</option>
+        <option value="200">Under ₹200</option>
+        <option value="300">Under ₹300</option>
+        <option value="500">Under ₹500</option>
+      </select>
+    </label>
+    <label>
+      <span>Minimum rating</span>
+      <select [value]="minRating() ?? ''" (change)="minRating.set($any($event.target).value ? +$any($event.target).value : null)">
+        <option value="">Any rating</option>
+        <option value="4">4★ and up</option>
+        <option value="4.5">4.5★ and up</option>
+      </select>
+    </label>
+    <label>
+      <span>Prep time</span>
+      <select [value]="maxEta() ?? ''" (change)="maxEta.set($any($event.target).value ? +$any($event.target).value : null)">
+        <option value="">Any prep time</option>
+        <option value="15">15 min or less</option>
+        <option value="30">30 min or less</option>
+        <option value="45">45 min or less</option>
+      </select>
+    </label>
+    <label>
+      <span>Sort</span>
+      <select [value]="sortBy()" (change)="sortBy.set($any($event.target).value)">
+        <option value="popular">Most popular</option>
+        <option value="price-low">Price: low to high</option>
+        <option value="price-high">Price: high to low</option>
+        <option value="fastest">Fastest prep</option>
+      </select>
+    </label>
+  </section>
+
   <section class="section-block popular-section" *ngIf="featuredItems().length" aria-labelledby="popular-heading">
     <div class="section-heading">
       <div>
@@ -154,7 +201,7 @@
         <span aria-hidden="true">🍽️</span>
         <h3>No dishes found</h3>
         <p>Try a different search or pick another cuisine.</p>
-        <button type="button" class="button secondary" (click)="search.set(''); selectCategory('All')">Clear filters</button>
+        <button type="button" class="button secondary" (click)="clearFilters()">Clear filters</button>
       </div>
     </ng-template>
   </section>

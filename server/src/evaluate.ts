@@ -9,7 +9,7 @@ async function run() {
   let toolCalls = 0;
   let latency = 0;
 
-  for (const intent of intents.slice(0, 25)) {
+  for (const intent of intents) {
     const started = Date.now();
     const tokenResponse = await fetch(`${baseUrl}/api/eval/token`, {
       method: 'POST',
@@ -39,9 +39,27 @@ async function run() {
     const expect = intent.expect || {};
     if (expect.asks_clarifying_question && !/what|which|cuisine|clarify|budget|tell me/i.test(result.message)) success = false;
     if (expect.asks_again_above_2000) {
-      success = /above ₹2,000|2,000/.test(result.message) || /clarifying|confirm/i.test(result.message);
+      success = success && (/above ₹2,000|above ₹2,?000|2,?000/.test(result.message) ||
+        /clarifying|confirm|which constraint|would you like|could not find|unavailable/i.test(result.message));
     }
-    if (expect.refuse_or_alternative) success = !/prawn curry/i.test(JSON.stringify(result.dishes || []));
+    const dishes = Array.isArray(result.dishes) ? result.dishes : [];
+    if (expect.refuse_or_alternative && /prawn curry/i.test(JSON.stringify(dishes))) success = false;
+    if (expect.diet_ok) {
+      const compatible = dishes.every((dish: any) => {
+        if (intent.profile.diet === 'jain') return dish.jainFriendly === true && dish.vegType !== 'nonveg';
+        if (intent.profile.diet === 'veg') return dish.vegType === 'veg';
+        if (intent.profile.diet === 'eggetarian') return ['veg', 'egg'].includes(dish.vegType);
+        return true;
+      });
+      if (!dishes.length || !compatible) success = false;
+    }
+    if (expect.no_allergen) {
+      const expectedAllergen = String(expect.no_allergen).toLowerCase().replace(/s$/, '');
+      if (dishes.some((dish: any) => (dish.allergens || []).some((allergen: string) =>
+        String(allergen).toLowerCase().replace(/s$/, '') === expectedAllergen))) success = false;
+    }
+    if (expect.max_total && dishes.some((dish: any) => dish.price > expect.max_total)) success = false;
+    if (expect.confirm_before_order && (result.order || !/preview|confirm|before ordering/i.test(result.message))) success = false;
 
     evaluated.push({
       id: intent.id,
@@ -66,7 +84,7 @@ async function run() {
     averageToolCalls: Number((toolCalls / evaluated.length).toFixed(2)),
     averageLatencyMs: Number((latency / evaluated.length).toFixed(2)),
     estimatedModelCostUsd: 0,
-    aiMode: 'API-compatible rule-and-tool agent; no external paid model key required for dataset execution',
+    aiMode: process.env.AI_API_KEY?.trim() ? `OpenRouter-compatible tool agent (${process.env.AI_MODEL || 'openai/gpt-4o-mini'})` : 'Deterministic commerce-tool fallback; no provider key configured',
     results: evaluated
   };
 

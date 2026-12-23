@@ -15,6 +15,8 @@ import { ThemeService } from '../../shared/services/theme.service';
   styleUrls: ['./login.component.scss']
 })
 export class LoginComponent {
+  readonly demoEmail = 'demo@twiggy.local';
+  readonly demoPassword = 'Demo1234';
   error = '';
   success = '';
   loading = false;
@@ -27,8 +29,8 @@ export class LoginComponent {
     public theme: ThemeService
   ) {
     this.form = this.fb.group({
-      identifier: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]]
+      identifier: [this.demoEmail, [Validators.required, Validators.email]],
+      password: [this.demoPassword, [Validators.required, Validators.minLength(6)]]
     });
   }
 
@@ -60,6 +62,30 @@ export class LoginComponent {
       }
       const user = this.auth.currentUserValue;
       this.router.navigate([user?.role === 'owner' ? '/owner/dashboard' : '/student']);
+    });
+  }
+
+  signInAsDemo(): void {
+    this.form.patchValue({
+      identifier: this.demoEmail,
+      password: this.demoPassword
+    });
+    this.error = '';
+    this.success = 'Demo credentials filled. Signing in...';
+    this.loading = true;
+
+    this.auth.loginAsDemo().pipe(
+      catchError((error: HttpErrorResponse) => {
+        this.error = error.error?.error || 'Unable to start the demo session.';
+        this.success = '';
+        this.loading = false;
+        return of(null);
+      })
+    ).subscribe((result) => {
+      this.loading = false;
+      if (!result) return;
+      this.success = 'Demo session ready';
+      this.router.navigate(['/student']);
     });
   }
 

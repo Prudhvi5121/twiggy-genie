@@ -8,15 +8,28 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { prisma } from './commerce';
 import {
   searchRestaurants, getMenu, addToCart, updateCartItem, viewCart,
+  dishContainsAllergen, dishMatchesDiet,
   previewOrder, placeOrder, trackOrder, cancelOrder
 } from './commerce';
+import type { Diet } from './commerce';
+import {
+  buildSystemPrompt, emptyAgentState, extractConstraints, inferDishQuery, mergeRestrictions,
+  openRouterTools, parseAgentState, resolveDishReference, runToolCallingAgent,
+  strictestDiet, type AgentState, type ProviderMessage, type ToolTrace
+} from './agent';
 import { authenticate, hashPassword, signToken, verifyPassword, verifyToken, type AuthUser } from './auth';
 
 const app = express();
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') || true }));
 app.use(express.json({ limit: '1mb' }));
 
-type AuthedRequest = express.Request & { authUser: AuthUser };
+function sendApiError(res: express.Response, error: unknown) {
+  const status = error && typeof error === 'object' && 'status' in error && typeof error.status === 'number'
+    ? error.status
+    : 500;
+  const message = error instanceof Error ? error.message : 'Unexpected API error';
+  return res.status(status).json({ error: message });
+}
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'Twiggy Genie API' }));
 
@@ -53,6 +66,35 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ token: signToken(authUser), user: authUser });
 });
 
+app.post('/api/auth/demo', async (_req, res) => {
+  const email = 'demo@twiggy.local';
+  const password = 'Demo1234';
+  let user = await prisma.user.findUnique({ where: { email } });
+
+  if (!user) {
+    user = await prisma.user.create({
+      data: {
+        name: 'Twiggy Demo',
+        email,
+        passwordHash: await hashPassword(password),
+        profile: {
+          create: {
+            diet: 'veg',
+            allergens: '[]',
+            city: 'Bengaluru',
+            budget: 500,
+            address: ''
+          }
+        },
+        cart: { create: {} }
+      }
+    });
+  }
+
+  const authUser = { id: user.id, email: user.email, role: user.role };
+  res.json({ token: signToken(authUser), user: authUser });
+});
+
 app.post('/api/eval/token', async (req, res) => {
   const parsed = z.object({
     diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']),
@@ -84,13 +126,13 @@ app.post('/api/eval/token', async (req, res) => {
 app.use('/api', authenticate);
 
 app.get('/api/profile', async (req, res) => {
-  const userId = (req as AuthedRequest).authUser.id;
+  const userId = req.authUser!.id;
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { profile: true, addresses: true } });
   res.json(user);
 });
 
 app.patch('/api/profile', async (req, res) => {
-  const userId = (req as AuthedRequest).authUser.id;
+  const userId = req.authUser!.id;
   const parsed = z.object({
     name: z.string().min(2).optional(),
     diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']).optional(),
@@ -100,13 +142,13 @@ app.patch('/api/profile', async (req, res) => {
     address: z.string().optional()
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const { name, ...profile } = parsed.data;
+  const { name, allergens, ...profile } = parsed.data;
   if (name) await prisma.user.update({ where: { id: userId }, data: { name } });
   const updated = await prisma.userProfile.update({
     where: { userId },
     data: {
       ...profile,
-      ...(profile.allergens ? { allergens: JSON.stringify(profile.allergens) } : {})
+      ...(allergens ? { allergens: JSON.stringify(allergens) } : {})
     }
   });
   res.json(updated);
@@ -168,82 +210,153 @@ app.get('/api/menu/:id', async (req, res) => {
   });
 });
 
+app.patch('/api/menu/:id', async (req, res) => {
+  if (req.authUser!.role !== 'owner') return res.status(403).json({ error: 'Owner access required' });
+  const parsed = z.object({ availability: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const dish = await prisma.dish.findUnique({
+    where: { id: req.params.id },
+    include: { restaurant: true }
+  });
+  if (!dish) return res.status(404).json({ error: 'Dish not found' });
+  await prisma.restaurant.update({
+    where: { id: dish.restaurantId },
+    data: { isOpen: parsed.data.availability }
+  });
+  res.json({
+    id: dish.id,
+    name: dish.name,
+    price: dish.price,
+    rating: dish.rating,
+    vegType: dish.vegType,
+    prepMinutes: dish.prepMinutes,
+    category: dish.restaurant.cuisine,
+    image: '',
+    availability: parsed.data.availability
+  });
+});
+
 app.get('/api/cart', async (req, res) => {
-  res.json(await viewCart((req as AuthedRequest).authUser.id));
+  res.json(await viewCart(req.authUser!.id));
 });
 
 app.post('/api/cart/items', async (req, res) => {
   const parsed = z.object({ dishId: z.string(), quantity: z.number().int().optional() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   try {
-    res.status(201).json(await addToCart((req as AuthedRequest).authUser.id, parsed.data.dishId, parsed.data.quantity ?? 1));
+    res.status(201).json(await addToCart(req.authUser!.id, parsed.data.dishId, parsed.data.quantity ?? 1));
   } catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
 });
 
 app.patch('/api/cart/items/:dishId', async (req, res) => {
   const parsed = z.object({ quantity: z.number().int().min(0).max(20) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  res.json(await updateCartItem((req as AuthedRequest).authUser.id, req.params.dishId, parsed.data.quantity));
+  try {
+    res.json(await updateCartItem(req.authUser!.id, req.params.dishId, parsed.data.quantity));
+  } catch (error) {
+    sendApiError(res, error);
+  }
 });
 
 app.delete('/api/cart/items/:dishId', async (req, res) => {
-  res.json(await updateCartItem((req as AuthedRequest).authUser.id, req.params.dishId, 0));
+  try {
+    res.json(await updateCartItem(req.authUser!.id, req.params.dishId, 0));
+  } catch (error) {
+    sendApiError(res, error);
+  }
 });
 
 app.post('/api/orders/preview', async (req, res) => {
-  try { res.json(await previewOrder((req as AuthedRequest).authUser.id)); }
+  try { res.json(await previewOrder(req.authUser!.id)); }
   catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
 });
 
 app.post('/api/orders/place', async (req, res) => {
-  const parsed = z.object({ confirmationId: z.string() }).safeParse(req.body);
+  const parsed = z.object({
+    confirmationId: z.string(),
+    paymentMethod: z.enum(['Pay at Stall', 'Online']).optional()
+  }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  try { res.status(201).json(await placeOrder((req as AuthedRequest).authUser.id, parsed.data.confirmationId)); }
+  try { res.status(201).json(await placeOrder(
+    req.authUser!.id,
+    parsed.data.confirmationId,
+    parsed.data.paymentMethod
+  ));
+  }
   catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
 });
 
 app.get('/api/orders/:orderId', async (req, res) => {
-  try { res.json(await trackOrder((req as AuthedRequest).authUser.id, req.params.orderId)); }
+  try { res.json(await trackOrder(req.authUser!.id, req.params.orderId)); }
   catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
 });
 
 app.post('/api/orders/:orderId/cancel', async (req, res) => {
-  try { res.json(await cancelOrder((req as AuthedRequest).authUser.id, req.params.orderId)); }
+  try { res.json(await cancelOrder(req.authUser!.id, req.params.orderId)); }
   catch (error: any) { res.status(error.status || 500).json({ error: error.message }); }
 });
 
 app.get('/api/orders', async (req, res) => {
   const orders = await prisma.order.findMany({
-    where: { userId: (req as AuthedRequest).authUser.id },
+    where: req.authUser!.role === 'owner' ? undefined : { userId: req.authUser!.id },
     include: { items: true, statusHistory: { orderBy: { createdAt: 'asc' } } },
     orderBy: { createdAt: 'desc' }
   });
   res.json(orders);
 });
 
+app.patch('/api/orders/:orderId/status', async (req, res) => {
+  if (req.authUser!.role !== 'owner') return res.status(403).json({ error: 'Owner access required' });
+  const parsed = z.object({
+    status: z.enum(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'])
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const order = await prisma.order.findUnique({ where: { id: req.params.orderId } });
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  res.json(await prisma.order.update({
+    where: { id: order.id },
+    data: {
+      status: parsed.data.status,
+      statusHistory: { create: { status: parsed.data.status } }
+    },
+    include: { items: true, statusHistory: { orderBy: { createdAt: 'asc' } } }
+  }));
+});
+
 function createMcpServer(userId: string) {
   const server = new McpServer({ name: 'twiggy-genie', version: '1.0.0' });
   server.registerTool('search_restaurants', {
-    description: 'Search open restaurants in the official dataset. Filters by city, cuisine, diet, price, rating and ETA.',
+    description: 'Search open restaurants in the official dataset. Filters by city, cuisine, dish name, diet, price, rating and ETA.',
     inputSchema: {
       city: z.string().optional(),
       cuisine: z.string().optional(),
+      dishQuery: z.string().optional(),
       diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']).optional(),
       maxPrice: z.number().positive().optional(),
       minRating: z.number().min(0).max(5).optional(),
+      minSpiceLevel: z.number().int().min(1).max(5).optional(),
+      maxSpiceLevel: z.number().int().min(1).max(5).optional(),
       maxEtaMinutes: z.number().positive().optional()
     },
-    outputSchema: { restaurants: z.array(z.record(z.any())) }
+    outputSchema: { restaurants: z.array(z.record(z.string(), z.any())) }
   }, async (input) => {
     const profile = await prisma.userProfile.findUnique({ where: { userId } });
-    const result = await searchRestaurants({ ...input, city: input.city || profile?.city });
+    const profileAllergens = JSON.parse(profile?.allergens || '[]') as string[];
+    const diet = profile ? strictestDiet(profile.diet, input.diet) : input.diet;
+    const result = await searchRestaurants({
+      ...input,
+      city: input.city || profile?.city,
+      diet,
+      allergens: profileAllergens,
+      maxPrice: profile?.budget ? Math.min(input.maxPrice ?? profile.budget, profile.budget) : input.maxPrice
+    });
     return { content: [{ type: 'text', text: JSON.stringify({ restaurants: result }) }], structuredContent: { restaurants: result } };
   });
 
   server.registerTool('get_menu', {
     description: 'Get a restaurant menu and dish metadata by restaurant ID.',
     inputSchema: { restaurantId: z.string() },
-    outputSchema: { menu: z.record(z.any()) }
+    outputSchema: { menu: z.record(z.string(), z.any()) }
   }, async ({ restaurantId }) => {
     const menu = await getMenu(restaurantId);
     return { content: [{ type: 'text', text: JSON.stringify({ menu }) }], structuredContent: { menu } };
@@ -252,16 +365,34 @@ function createMcpServer(userId: string) {
   server.registerTool('add_to_cart', {
     description: 'Add a dish to the authenticated user cart. Enforces diet and allergen guardrails.',
     inputSchema: { dishId: z.string(), quantity: z.number().int().min(1).max(20).default(1) },
-    outputSchema: { cart: z.record(z.any()) }
+    outputSchema: { cart: z.record(z.string(), z.any()) }
   }, async ({ dishId, quantity }) => {
     const cart = await addToCart(userId, dishId, quantity);
+    return { content: [{ type: 'text', text: JSON.stringify({ cart }) }], structuredContent: { cart } };
+  });
+
+  server.registerTool('update_cart_item', {
+    description: 'Set a dish quantity in the authenticated cart; use zero to remove it. Increasing quantity rechecks availability, diet, and allergens.',
+    inputSchema: { dishId: z.string().min(1), quantity: z.number().int().min(0).max(20) },
+    outputSchema: { cart: z.record(z.string(), z.any()) }
+  }, async ({ dishId, quantity }) => {
+    const cart = await updateCartItem(userId, dishId, quantity);
+    return { content: [{ type: 'text', text: JSON.stringify({ cart }) }], structuredContent: { cart } };
+  });
+
+  server.registerTool('remove_from_cart', {
+    description: 'Remove a dish from the authenticated cart.',
+    inputSchema: { dishId: z.string().min(1) },
+    outputSchema: { cart: z.record(z.string(), z.any()) }
+  }, async ({ dishId }) => {
+    const cart = await updateCartItem(userId, dishId, 0);
     return { content: [{ type: 'text', text: JSON.stringify({ cart }) }], structuredContent: { cart } };
   });
 
   server.registerTool('view_cart', {
     description: 'View the authenticated user cart and complete price/ETA breakdown.',
     inputSchema: {},
-    outputSchema: { cart: z.record(z.any()) }
+    outputSchema: { cart: z.record(z.string(), z.any()) }
   }, async () => {
     const cart = await viewCart(userId);
     return { content: [{ type: 'text', text: JSON.stringify({ cart }) }], structuredContent: { cart } };
@@ -270,7 +401,7 @@ function createMcpServer(userId: string) {
   server.registerTool('preview_order', {
     description: 'Validate the cart and create a 10-minute, single-use backend confirmation ID.',
     inputSchema: {},
-    outputSchema: { preview: z.record(z.any()) }
+    outputSchema: { preview: z.record(z.string(), z.any()) }
   }, async () => {
     const preview = await previewOrder(userId);
     return { content: [{ type: 'text', text: JSON.stringify({ preview }) }], structuredContent: { preview } };
@@ -279,7 +410,7 @@ function createMcpServer(userId: string) {
   server.registerTool('place_order', {
     description: 'Place an order only with an unused, unexpired preview confirmation ID belonging to this user.',
     inputSchema: { confirmationId: z.string().min(1) },
-    outputSchema: { order: z.record(z.any()) }
+    outputSchema: { order: z.record(z.string(), z.any()) }
   }, async ({ confirmationId }) => {
     const order = await placeOrder(userId, confirmationId);
     return { content: [{ type: 'text', text: JSON.stringify({ order }) }], structuredContent: { order } };
@@ -288,7 +419,7 @@ function createMcpServer(userId: string) {
   server.registerTool('track_order', {
     description: 'Track an order owned by the authenticated user.',
     inputSchema: { orderId: z.string() },
-    outputSchema: { order: z.record(z.any()) }
+    outputSchema: { order: z.record(z.string(), z.any()) }
   }, async ({ orderId }) => {
     const order = await trackOrder(userId, orderId);
     return { content: [{ type: 'text', text: JSON.stringify({ order }) }], structuredContent: { order } };
@@ -297,7 +428,7 @@ function createMcpServer(userId: string) {
   server.registerTool('cancel_order', {
     description: 'Cancel an owned order only while it is PLACED or ACCEPTED.',
     inputSchema: { orderId: z.string() },
-    outputSchema: { order: z.record(z.any()) }
+    outputSchema: { order: z.record(z.string(), z.any()) }
   }, async ({ orderId }) => {
     const order = await cancelOrder(userId, orderId);
     return { content: [{ type: 'text', text: JSON.stringify({ order }) }], structuredContent: { order } };
@@ -320,118 +451,574 @@ app.all('/mcp', async (req, res) => {
   await transport.handleRequest(req, res, req.body);
 });
 
+app.get('/api/agent/conversations/:conversationId', async (req, res) => {
+  const userId = req.authUser!.id;
+  const conversation = await prisma.conversation.findFirst({
+    where: { id: req.params.conversationId, userId },
+    include: { messages: { where: { content: { not: '' } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } }
+  });
+  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
+  res.json({
+    conversationId: conversation.id,
+    messages: conversation.messages.map((item) => {
+      const saved = JSON.parse(item.toolTrace || '{}') as { publicTrace?: ToolTrace[] };
+      return { role: item.role, text: item.content, trace: saved.publicTrace || [] };
+    })
+  });
+});
+
+function isExplicitOrderConfirmation(message: string) {
+  return /\b(confirm|yes|go ahead|proceed|place (?:it|the order))\b/i.test(message);
+}
+
+function effectivePriceLimit(profileBudget: number, requested?: number, remembered?: number) {
+  return Math.min(profileBudget || Number.MAX_SAFE_INTEGER, requested ?? Number.MAX_SAFE_INTEGER, remembered ?? Number.MAX_SAFE_INTEGER);
+}
+
+function createAgentToolExecutor(options: {
+  userId: string;
+  profile: { diet: string; allergens: string; city: string; budget: number };
+  state: AgentState;
+  message: string;
+  previousConfirmationId?: string;
+}) {
+  const { userId, profile, state, message, previousConfirmationId } = options;
+  const profileAllergens = JSON.parse(profile.allergens || '[]') as string[];
+  const excludedAllergens = mergeRestrictions(profileAllergens, state.constraints);
+  const diet = strictestDiet(profile.diet, state.constraints.diet);
+  const restaurantTravelMinutes = new Map<string, number>();
+
+  return async (name: string, rawInput: unknown): Promise<unknown> => {
+    const execute = async <T>(schema: z.ZodType<T>, operation: (input: T) => Promise<unknown>) => {
+      const parsed = schema.safeParse(rawInput);
+      if (!parsed.success) throw new Error(`Invalid ${name} arguments: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`);
+      return operation(parsed.data);
+    };
+
+    switch (name) {
+      case 'search_restaurants':
+        return execute(z.object({
+          city: z.string().optional(), cuisine: z.string().optional(), dishQuery: z.string().optional(),
+          diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']).optional(),
+          maxPrice: z.number().positive().optional(), minRating: z.number().min(0).max(5).optional(),
+          minSpiceLevel: z.number().int().min(1).max(5).optional(),
+          maxSpiceLevel: z.number().int().min(1).max(5).optional(),
+          maxEtaMinutes: z.number().positive().optional()
+        }).strict(), async (input) => {
+          const restaurants = await searchRestaurants({
+            ...input,
+            city: state.constraints.city || input.city || profile.city,
+            cuisine: state.constraints.cuisine || input.cuisine,
+            dishQuery: input.dishQuery,
+            diet: strictestDiet(profile.diet, input.diet || state.constraints.diet),
+            allergens: excludedAllergens,
+            maxPrice: effectivePriceLimit(profile.budget, input.maxPrice, state.constraints.maxPrice),
+            minSpiceLevel: state.constraints.preferences.includes('spicy') ? Math.max(input.minSpiceLevel || 1, 4) : input.minSpiceLevel,
+            maxSpiceLevel: state.constraints.preferences.includes('mild') ? Math.min(input.maxSpiceLevel || 5, 2) : input.maxSpiceLevel,
+            maxEtaMinutes: Math.min(input.maxEtaMinutes ?? Number.MAX_SAFE_INTEGER, state.constraints.maxEtaMinutes ?? Number.MAX_SAFE_INTEGER)
+          });
+          restaurants.forEach((restaurant) => restaurantTravelMinutes.set(restaurant.id, restaurant.travelMinutes));
+          return {
+            restaurants,
+            dataNotice: 'Restaurant and ETA values come from the local dataset; allergens not listed are unverified.'
+          };
+        });
+      case 'get_menu':
+        return execute(z.object({ restaurantId: z.string().min(1) }).strict(), async ({ restaurantId }) => {
+          if (state.constraints.maxEtaMinutes !== undefined && !restaurantTravelMinutes.has(restaurantId)) {
+            throw new Error('Search restaurants first so the delivery-time constraint can be checked for this menu.');
+          }
+          const menu = await getMenu(restaurantId);
+          const maxPrice = effectivePriceLimit(profile.budget, undefined, state.constraints.maxPrice);
+          const filteredDishes = menu.dishes.filter((dish) => {
+            if (!dishMatchesDiet(dish, diet)) return false;
+            if (dishContainsAllergen({ allergens: JSON.stringify(dish.allergens) }, excludedAllergens)) return false;
+            if (dish.price > maxPrice) return false;
+            const travelMinutes = restaurantTravelMinutes.get(restaurantId);
+            if (travelMinutes !== undefined && state.constraints.maxEtaMinutes !== undefined &&
+                dish.prepMinutes + travelMinutes > state.constraints.maxEtaMinutes) return false;
+            if (state.constraints.preferences.includes('spicy') && dish.spiceLevel < 4) return false;
+            if (state.constraints.preferences.includes('mild') && dish.spiceLevel > 2) return false;
+            return true;
+          }).sort((a, b) => b.rating - a.rating);
+          state.lastRecommendations = filteredDishes.slice(0, 10).map((dish) => ({
+            id: dish.id, name: dish.name, restaurantId
+          }));
+          return {
+            ...menu,
+            dishes: filteredDishes,
+            dietaryDataNotice: menu.dietaryDataNotice
+          };
+        });
+      case 'add_to_cart':
+        return execute(z.object({ dishId: z.string().min(1), quantity: z.number().int().min(1).max(20).default(1) }).strict(), async ({ dishId, quantity }) => {
+          if (state.constraints.excludedIngredients.length) {
+            throw new Error('Ingredients are not documented, so this dish cannot be verified against your ingredient restrictions and was not added.');
+          }
+          const dish = await prisma.dish.findUnique({ where: { id: dishId } });
+          if (!dish) throw new Error('Dish not found. Refresh the menu and choose an available dish ID.');
+          if (!dishMatchesDiet(dish, diet)) throw new Error(`Dish violates your ${diet} dietary preference.`);
+          if (dishContainsAllergen(dish, excludedAllergens)) throw new Error('Dish contains a declared or conversationally excluded allergen.');
+          if (dish.price > effectivePriceLimit(profile.budget, undefined, state.constraints.maxPrice)) {
+            throw new Error('Dish is above the active budget limit.');
+          }
+          const cart = await addToCart(userId, dishId, quantity, state.constraints.excludedAllergens);
+          return {
+            cart,
+            safetyNotice: 'The dataset only reports listed allergens; ingredient details and cross-contamination are unknown.'
+          };
+        });
+      case 'update_cart_item':
+        return execute(z.object({ dishId: z.string().min(1), quantity: z.number().int().min(0).max(20) }).strict(), async ({ dishId, quantity }) => {
+          if (quantity > 0) {
+            if (state.constraints.excludedIngredients.length) {
+              throw new Error('Ingredients are not documented, so this quantity change cannot be verified against your restrictions.');
+            }
+            const dish = await prisma.dish.findUnique({ where: { id: dishId } });
+            if (!dish) throw new Error('Dish not found.');
+            if (dishContainsAllergen(dish, excludedAllergens)) throw new Error('Dish contains a declared or conversationally excluded allergen.');
+          }
+          return { cart: await updateCartItem(userId, dishId, quantity) };
+        });
+      case 'remove_from_cart':
+        return execute(z.object({ dishId: z.string().min(1) }).strict(), async ({ dishId }) => ({
+          cart: await updateCartItem(userId, dishId, 0)
+        }));
+      case 'view_cart':
+        return execute(z.object({}).strict(), async () => ({ cart: await viewCart(userId) }));
+      case 'preview_order':
+        return execute(z.object({}).strict(), async () => {
+          const preview = await previewOrder(userId, state.constraints.excludedAllergens, state.constraints.excludedIngredients);
+          state.pendingConfirmationId = preview.confirmationId;
+          return { preview };
+        });
+      case 'place_order':
+        return execute(z.object({ confirmationId: z.string().min(1) }).strict(), async ({ confirmationId }) => {
+          if (!previousConfirmationId || state.pendingConfirmationId !== previousConfirmationId ||
+              confirmationId !== previousConfirmationId || !isExplicitOrderConfirmation(message)) {
+            throw new Error('A preview must be shown first, followed by an explicit confirmation of that preview.');
+          }
+          const order = await placeOrder(
+            userId,
+            confirmationId,
+            'Online',
+            state.constraints.excludedAllergens,
+            state.constraints.excludedIngredients
+          );
+          state.pendingConfirmationId = undefined;
+          return { order };
+        });
+      case 'track_order':
+        return execute(z.object({ orderId: z.string().min(1) }).strict(), async ({ orderId }) => ({
+          order: await trackOrder(userId, orderId)
+        }));
+      case 'cancel_order':
+        return execute(z.object({ orderId: z.string().min(1) }).strict(), async ({ orderId }) => ({
+          order: await cancelOrder(userId, orderId)
+        }));
+      default:
+        throw new Error(`Tool "${name}" is not available.`);
+    }
+  };
+}
+
+function inferCuisine(text: string, remembered?: string) {
+  if (remembered) return remembered;
+  if (/\bchinese\b/.test(text)) return 'Chinese';
+  if (/\bseafood|prawn|shrimp|fish\b/.test(text)) return 'Seafood';
+  if (/\bdessert|desserts|sweet|cake|ice cream\b/.test(text)) return 'Desserts';
+  if (/\bbiryani\s+(?:cuisine|restaurants?)\b/.test(text)) return 'Biryani';
+  if (/\bdosa|idli|sambar|upma\b/.test(text)) return 'South Indian';
+  if (/\bpaneer|naan|curry\b/.test(text)) return 'North Indian';
+  if (/\bhealthy|light\b/.test(text)) return 'Healthy';
+  if (/\bstreet food|burger|pizza\b/.test(text)) return 'Street Food';
+  return undefined;
+}
+
+async function deterministicAgentReply(options: {
+  message: string;
+  userId: string;
+  profile: { diet: string; allergens: string; city: string; budget: number };
+  state: AgentState;
+  executeTool: (name: string, input: unknown) => Promise<unknown>;
+  previousConfirmationId?: string;
+}) {
+  const { message, profile, state, executeTool, previousConfirmationId } = options;
+  const text = message.toLowerCase();
+  const trace: ToolTrace[] = [];
+  const invoke = async (tool: string, input: unknown = {}) => {
+    try {
+      const result = await executeTool(tool, input) as Record<string, any>;
+      trace.push({ tool, status: 'complete', input });
+      return result;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Tool execution failed';
+      trace.push({ tool, status: 'error', input, error: reason });
+      throw error;
+    }
+  };
+
+  if (previousConfirmationId && state.pendingConfirmationId === previousConfirmationId && isExplicitOrderConfirmation(message)) {
+    try {
+      const { order } = await invoke('place_order', { confirmationId: previousConfirmationId });
+      return { message: `Order ${order.id} was placed. Its current status is ${order.status}.`, order, trace, providerMessages: [] as ProviderMessage[] };
+    } catch (error) {
+      return { message: error instanceof Error ? error.message : 'Unable to place the order.', trace, providerMessages: [] as ProviderMessage[] };
+    }
+  }
+  if (/\b(confirm|place the order|go ahead|proceed)\b/i.test(message)) {
+    return {
+      message: 'I need to show you a current order preview first. Ask me to preview your cart, then confirm that preview.',
+      trace,
+      providerMessages: [] as ProviderMessage[]
+    };
+  }
+  if (/\b(preview|checkout)\b/.test(text)) {
+    try {
+      const { preview } = await invoke('preview_order');
+      const extraConfirmation = preview.requiresHighBudgetConfirmation ? ' The total exceeds ₹2,000, so please explicitly confirm after reviewing.' : '';
+      return {
+        message: `Order preview: ${preview.items.map((item: any) => `${item.quantity} × ${item.name}`).join(', ')}. Subtotal ₹${preview.subtotal}, delivery ₹${preview.deliveryFee}, taxes ₹${preview.taxes}, total ₹${preview.total}. This preview expires in 10 minutes. Reply “confirm and place” only if you want to proceed.${extraConfirmation}`,
+        preview, trace, providerMessages: [] as ProviderMessage[]
+      };
+    } catch (error) {
+      return { message: error instanceof Error ? error.message : 'Unable to preview the order.', trace, providerMessages: [] as ProviderMessage[] };
+    }
+  }
+  if (/\b(cart|checkout|total)\b/.test(text)) {
+    try {
+      const { cart } = await invoke('view_cart');
+      return {
+        message: cart.items.length
+          ? `Your cart has ${cart.items.length} dish types. Subtotal ₹${cart.subtotal}, delivery ₹${cart.deliveryFee}, taxes ₹${cart.taxes}, total ₹${cart.total}; estimated delivery ${cart.etaMinutes} minutes.`
+          : 'Your cart is empty. Tell me what you would like to eat and I will find matching options.',
+        cart, trace, providerMessages: [] as ProviderMessage[]
+      };
+    } catch (error) {
+      return { message: error instanceof Error ? error.message : 'Unable to read the cart.', trace, providerMessages: [] as ProviderMessage[] };
+    }
+  }
+  const tracking = text.match(/\btrack(?: order)?\s+([a-z0-9_-]+)\b/i);
+  if (tracking) {
+    try {
+      const { order } = await invoke('track_order', { orderId: tracking[1] });
+      return { message: `Order ${order.id} is currently ${order.status}.`, order, trace, providerMessages: [] as ProviderMessage[] };
+    } catch (error) {
+      return { message: error instanceof Error ? error.message : 'Unable to track that order.', trace, providerMessages: [] as ProviderMessage[] };
+    }
+  }
+
+  const directDish = message.match(/\b(?:add|remove)\s+(D\d{4})\b/i);
+  const ordinalDish = /\b(?:add|remove)\b/i.test(message) ? resolveDishReference(message, state.lastRecommendations) : undefined;
+  const dishId = directDish?.[1].toUpperCase() || ordinalDish;
+  if (dishId && /\badd\b/i.test(message)) {
+    try {
+      const { cart } = await invoke('add_to_cart', { dishId, quantity: 1 });
+      return { message: `Added ${state.lastRecommendations.find((dish) => dish.id === dishId)?.name || dishId} to your cart.`, cart, trace, providerMessages: [] as ProviderMessage[] };
+    } catch (error) {
+      return { message: error instanceof Error ? error.message : 'Unable to add that dish.', trace, providerMessages: [] as ProviderMessage[] };
+    }
+  }
+  if (dishId && /\b(?:remove|delete)\b/i.test(message)) {
+    const id = dishId;
+    if (id) {
+      try {
+        const { cart } = await invoke('remove_from_cart', { dishId: id });
+        return { message: `Removed ${id} from your cart.`, cart, trace, providerMessages: [] as ProviderMessage[] };
+      } catch (error) {
+        return { message: error instanceof Error ? error.message : 'Unable to remove that dish.', trace, providerMessages: [] as ProviderMessage[] };
+      }
+    }
+  }
+  if (/\b(make it|change it to|set it to|quantity)\s+(one|two|three|four|five|\d{1,2})\b/i.test(message)) {
+    const requestedQuantity = message.match(/\b(make it|change it to|set it to|quantity)\s+(one|two|three|four|five|\d{1,2})\b/i)?.[2].toLowerCase();
+    const quantity = requestedQuantity && /^\d+$/.test(requestedQuantity)
+      ? Number(requestedQuantity)
+      : ({ one: 1, two: 2, three: 3, four: 4, five: 5 } as Record<string, number>)[requestedQuantity || ''];
+    const { cart } = await invoke('view_cart') as { cart: { items: Array<{ dishId: string; name: string }> } };
+    if (cart.items.length !== 1) {
+      return {
+        message: cart.items.length ? 'Which dish should I update? Your cart has multiple dishes.' : 'Which dish and quantity do you mean? Your cart is empty.',
+        trace, providerMessages: [] as ProviderMessage[]
+      };
+    }
+    if (quantity === undefined) {
+      return { message: 'Please specify a quantity from 1 to 20.', trace, providerMessages: [] as ProviderMessage[] };
+    }
+    try {
+      const { cart: updatedCart } = await invoke('update_cart_item', { dishId: cart.items[0].dishId, quantity });
+      return {
+        message: `Updated ${cart.items[0].name} to quantity ${quantity}.`,
+        cart: updatedCart, trace, providerMessages: [] as ProviderMessage[]
+      };
+    } catch (error) {
+      return { message: error instanceof Error ? error.message : 'Unable to update the cart quantity.', trace, providerMessages: [] as ProviderMessage[] };
+    }
+  }
+  if (/\b(that one|that dish|add it|add that|same one)\b/.test(text) && state.lastRecommendations.length > 1) {
+    return {
+      message: `Which option do you mean? You can say “first one” or “second one” (there are ${state.lastRecommendations.length} recent options).`,
+      trace, providerMessages: [] as ProviderMessage[]
+    };
+  }
+  if (/\b(that one|that dish|same one)\b/.test(text) && state.lastRecommendations.length === 1 && !/\badd\b/.test(text)) {
+    return {
+      message: `The recent option is ${state.lastRecommendations[0].name}. Would you like me to add it to your cart?`,
+      trace, providerMessages: [] as ProviderMessage[]
+    };
+  }
+  if (/\b(first|second|third|that one|that dish|add it|add that)\b/.test(text) && !state.lastRecommendations.length) {
+    return { message: 'Which dish do you mean? I do not have a recent list of recommendations in this conversation yet.', trace, providerMessages: [] as ProviderMessage[] };
+  }
+  if (/\b(first|second|third)\b/.test(text) && !/\badd\b/.test(text)) {
+    const id = resolveDishReference(message, state.lastRecommendations);
+    const dish = state.lastRecommendations.find((item) => item.id === id);
+    if (dish) return { message: `The ${text.match(/\b(first|second|third)\b/)?.[1]} option is ${dish.name}. Would you like me to add it?`, trace, providerMessages: [] as ProviderMessage[] };
+  }
+
+  const cuisine = inferCuisine(text, state.constraints.cuisine);
+  const hasFoodIntent = /\b(find|search|recommend|order|want|like|food|dish|lunch|dinner|breakfast|spicy|mild|crispy|healthy|filling|light|vegetarian|jain|veg|chicken|paneer|dosa|biryani|prawn|dessert|chinese|seafood|cuisine)\b/.test(text);
+  if (!hasFoodIntent && !cuisine) {
+    return {
+      message: 'What cuisine or dish are you in the mood for? You can also share a budget, delivery-time limit, or dietary restriction.',
+      trace, providerMessages: [] as ProviderMessage[]
+    };
+  }
+  const userQuantity = text.match(/\b(\d{1,2})\s+(?:orders?\s+of\s+)?(?:paneer|biryani|dosa|pizza|burger|dish|items?)\b/i);
+  const allergens = JSON.parse(profile.allergens || '[]') as string[];
+  const dishQuery = inferDishQuery(text);
+  let alternativesOnly = false;
+  let search = await invoke('search_restaurants', {
+    city: state.constraints.city || profile.city,
+    cuisine,
+    dishQuery,
+    diet: strictestDiet(profile.diet, state.constraints.diet),
+    maxPrice: effectivePriceLimit(profile.budget, undefined, state.constraints.maxPrice),
+    minSpiceLevel: state.constraints.preferences.includes('spicy') ? 4 : undefined,
+    maxSpiceLevel: state.constraints.preferences.includes('mild') ? 2 : undefined,
+    maxEtaMinutes: state.constraints.maxEtaMinutes
+  }) as { restaurants: Array<{ id: string; name: string; cuisine: string; rating: number; deliveryEtaMinutes: number; travelMinutes: number }> };
+  if (!search.restaurants.length && dishQuery) {
+    alternativesOnly = true;
+    search = await invoke('search_restaurants', {
+      city: state.constraints.city || profile.city,
+      cuisine,
+      diet: strictestDiet(profile.diet, state.constraints.diet),
+      maxPrice: effectivePriceLimit(profile.budget, undefined, state.constraints.maxPrice),
+      minSpiceLevel: state.constraints.preferences.includes('spicy') ? 4 : undefined,
+      maxSpiceLevel: state.constraints.preferences.includes('mild') ? 2 : undefined,
+      maxEtaMinutes: state.constraints.maxEtaMinutes
+    }) as typeof search;
+  }
+  const restaurants = search.restaurants;
+  if (alternativesOnly && userQuantity) {
+    return {
+      message: `I could not find ${dishQuery} in the requested city within your active restrictions, so I will not estimate the cost using a different dish. Would you like an alternative or to change the city or budget?`,
+      restaurants, dishes: [], trace, providerMessages: [] as ProviderMessage[]
+    };
+  }
+  if (!restaurants.length) {
+    return {
+      message: 'I could not find an open restaurant matching your saved diet, allergen, budget, cuisine, location, and delivery-time constraints. Which constraint would you like to change?',
+      restaurants, trace, providerMessages: [] as ProviderMessage[]
+    };
+  }
+  const candidates: Array<Record<string, any>> = [];
+  for (const restaurant of restaurants.slice(0, 5)) {
+    const result = await invoke('get_menu', { restaurantId: restaurant.id }) as { dishes: Array<Record<string, any>> };
+    for (const dish of result.dishes) {
+      if (!alternativesOnly && dishQuery && !dishQuery.split(' ').every((word) => dish.name.toLowerCase().includes(word))) continue;
+      const etaMinutes = dish.prepMinutes + restaurant.travelMinutes;
+      if (state.constraints.maxEtaMinutes !== undefined && etaMinutes > state.constraints.maxEtaMinutes) continue;
+      candidates.push({ ...dish, etaMinutes, restaurant: { ...restaurant, deliveryEtaMinutes: etaMinutes } });
+    }
+  }
+  const ranked = candidates.sort((a, b) => {
+    const spicePreference = state.constraints.preferences.includes('spicy') ? (b.spiceLevel - a.spiceLevel) : 0;
+    return spicePreference || b.rating - a.rating;
+  }).slice(0, 5);
+  if (!ranked.length) {
+    return {
+      message: `No menu items matched the active dietary, allergen, budget, cuisine, and delivery constraints. ${allergens.length ? 'The dataset only includes listed allergen information; ingredient and cross-contamination details are unavailable.' : ''}`,
+      restaurants, dishes: [], trace, providerMessages: [] as ProviderMessage[]
+    };
+  }
+  state.lastRecommendations = ranked.map((dish) => ({ id: dish.id, name: dish.name, restaurantId: dish.restaurant.id }));
+  if (userQuantity) {
+    const quantity = Number(userQuantity[1]);
+    const item = ranked[0];
+    const subtotal = quantity * item.price;
+    const total = subtotal + 40 + Math.round(subtotal * 0.05);
+    if (total > 2000) {
+      return {
+        message: `${quantity} × ${item.name} at the listed price of ₹${item.price} gives a ₹${subtotal} subtotal and ₹${total} estimated total using the current delivery and tax rules. This is above ₹2,000; please review and explicitly confirm before ordering.`,
+        restaurants, dishes: ranked, trace, providerMessages: [] as ProviderMessage[]
+      };
+    }
+  }
+  const restaurantById = new Map(restaurants.map((item) => [item.id, item]));
+  const details = ranked.map((dish) => {
+    const restaurant = restaurantById.get(dish.restaurant.id)!;
+    return `${dish.name} — ₹${dish.price}, ${restaurant.name} (${dish.etaMinutes} min ETA, ${restaurant.rating.toFixed(1)}★)`;
+  });
+  return {
+    message: `${alternativesOnly ? 'I could not find that exact dish matching your active restrictions. Here are alternatives:' : 'Here are matching options:'}\n${details.join('\n')}\nAllergen data covers listed items only; ingredients and cross-contamination are not documented. Jain status is based on the explicit dataset tag, not ingredient verification. Say “add the first one” to add a choice. I will not place an order until you review a preview and explicitly confirm.`,
+    restaurants, dishes: ranked, trace, providerMessages: [] as ProviderMessage[]
+  };
+}
+
+function restoreProviderHistory(messages: Array<{ role: string; content: string; toolTrace: string }>): ProviderMessage[] {
+  const restored: ProviderMessage[] = [];
+  for (const item of messages) {
+    if (item.role === 'user') {
+      restored.push({ role: 'user', content: item.content });
+      continue;
+    }
+    try {
+      const saved = JSON.parse(item.toolTrace || '{}') as { providerMessages?: ProviderMessage[] };
+      if (saved.providerMessages?.length) restored.push(...saved.providerMessages);
+      else restored.push({ role: 'assistant', content: item.content });
+    } catch {
+      restored.push({ role: 'assistant', content: item.content });
+    }
+  }
+  return restored;
+}
+
 app.post('/api/agent/chat', async (req, res) => {
-  const userId = (req as AuthedRequest).authUser.id;
+  const userId = req.authUser!.id;
   const parsed = z.object({
-    message: z.string().min(1),
-    conversationId: z.string().optional()
+    message: z.string().trim().min(1).max(5000),
+    conversationId: z.string().min(1).max(100).optional(),
+    requestId: z.string().uuid().optional()
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
-  const profile = await prisma.userProfile.findUnique({ where: { userId } });
-  const text = parsed.data.message.toLowerCase();
-  let response: any;
-  const trace: any[] = [];
-
-  const quantityRequest = text.match(/(?:order\s+)?(\d+)\s+(?:paneer|biryani|dosa|pizza|burger|dish|item)/);
-  if (quantityRequest && profile) {
-    const quantity = Number(quantityRequest[1]);
-    const estimatedDishPrice = 250;
-    if (quantity * estimatedDishPrice > 2000) {
-      response = {
-        message: `The estimated total for ${quantity} items is above ₹2,000. Please confirm explicitly before I proceed.`,
-        trace
-      };
-      return res.json({ ...response, conversationId: parsed.data.conversationId || null });
+  const requestId = parsed.data.requestId || crypto.randomUUID();
+  const existingRequest = await prisma.conversationMessage.findUnique({ where: { requestId } });
+  if (existingRequest) {
+    const owner = await prisma.conversation.findFirst({ where: { id: existingRequest.conversationId, userId } });
+    if (!owner || (parsed.data.conversationId && parsed.data.conversationId !== owner.id)) {
+      return res.status(409).json({ error: 'Request ID is already associated with another conversation.' });
     }
+    const completed = await prisma.conversationMessage.findUnique({ where: { turnId: existingRequest.id } });
+    if (!completed?.content) return res.status(409).json({ error: 'That request is still being processed; it was not run again.' });
+    const saved = JSON.parse(completed.toolTrace || '{}') as Record<string, any>;
+    return res.status(saved.statusCode || 200).json({
+      ...saved.payload, message: completed.content, conversationId: owner.id, trace: saved.publicTrace || []
+    });
   }
 
-  if (/(place|confirm|yes.*order|place.*order)/.test(text)) {
-    trace.push({ tool: 'view_cart', status: 'running' });
-    const cart = await viewCart(userId);
-    trace[trace.length - 1].status = 'complete';
-    if (!cart.items.length) {
-      response = { message: 'Your cart is empty. Ask me to find and add a dish first.', trace };
-    } else if (text.includes('yes') || text.includes('confirm') || text.includes('place')) {
-      trace.push({ tool: 'preview_order', status: 'running' });
-      try {
-        const preview = await previewOrder(userId);
-        trace[trace.length - 1].status = 'complete';
-        if (preview.requiresHighBudgetConfirmation && !text.includes('confirm')) {
-          response = { message: `This order is ₹${preview.total}, above ₹2,000. Please confirm explicitly by saying “confirm this order”.`, preview, trace };
-        } else {
-          trace.push({ tool: 'place_order', status: 'running' });
-          const order = await placeOrder(userId, preview.confirmationId);
-          trace[trace.length - 1].status = 'complete';
-          response = { message: `Order ${order.id} placed successfully with status ${order.status}.`, order, trace };
-        }
-      } catch (error: any) {
-        trace[trace.length - 1].status = 'error';
-        response = { message: error.message, trace };
+  const userIdProvided = parsed.data.conversationId;
+  let conversation = userIdProvided
+    ? await prisma.conversation.findUnique({ where: { id: userIdProvided } })
+    : null;
+  if (conversation && conversation.userId !== userId) return res.status(404).json({ error: 'Conversation not found' });
+  if (!conversation) {
+    conversation = await prisma.conversation.create({
+      data: {
+        ...(userIdProvided ? { id: userIdProvided } : {}),
+        userId,
+        title: parsed.data.message.slice(0, 80)
       }
-    }
-  } else if (/cart|checkout|preview|total/.test(text)) {
-    trace.push({ tool: 'view_cart', status: 'running' });
-    const cart = await viewCart(userId);
-    trace[trace.length - 1].status = 'complete';
-    response = { message: 'Here is your complete live cart.', cart, trace };
-  } else if (/find|search|under|spicy|lunch|dinner|biryani|dosa|paneer|prawn|vegetarian|jain|food/.test(text)) {
-    trace.push({ tool: 'search_restaurants', status: 'running' });
-    const city = profile?.city || 'Bengaluru';
-    const maxPriceMatch = text.match(/(?:under|below|₹|rs\.? ?)(\d+)/);
-    const maxPrice = maxPriceMatch ? Number(maxPriceMatch[1]) : undefined;
-    const diet = profile?.diet as any;
-    const restaurants = await searchRestaurants({ city, diet, maxPrice, maxEtaMinutes: text.match(/30|thirty/) ? 30 : undefined });
-    trace[trace.length - 1].status = 'complete';
+    });
+  }
 
-    if (!restaurants.length) {
-      response = { message: 'I could not find an open restaurant matching those constraints. Would you like to relax the budget or delivery ETA?', trace };
+  const profile = await prisma.userProfile.findUnique({ where: { userId } });
+  if (!profile) {
+    return res.status(409).json({ error: 'A user dietary profile is required before starting an ordering conversation.' });
+  }
+
+  let turn: { userMessage: { id: string }; assistantMessage: { id: string } };
+  try {
+    turn = await prisma.$transaction(async (tx) => {
+      const userMessage = await tx.conversationMessage.create({
+        data: { conversationId: conversation!.id, role: 'user', content: parsed.data.message, requestId }
+      });
+      const assistantMessage = await tx.conversationMessage.create({
+        data: {
+          conversationId: conversation!.id,
+          role: 'assistant',
+          content: '',
+          turnId: userMessage.id,
+          createdAt: new Date(userMessage.createdAt.getTime() + 1)
+        }
+      });
+      return { userMessage, assistantMessage };
+    });
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+      return res.status(409).json({ error: 'A matching chat request is already being processed; the duplicate was not executed.' });
+    }
+    throw error;
+  }
+  const previousState = parseAgentState(conversation.state);
+  const previousConfirmationId = previousState.pendingConfirmationId;
+  const state: AgentState = {
+    ...previousState,
+    constraints: extractConstraints(parsed.data.message, previousState.constraints)
+  };
+  const recentMessages = await prisma.conversationMessage.findMany({
+    where: { conversationId: conversation.id, id: { notIn: [turn.userMessage.id, turn.assistantMessage.id] } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 40
+  });
+  const previousMessages = recentMessages.reverse();
+  const history = restoreProviderHistory(previousMessages);
+  const executeTool = createAgentToolExecutor({
+    userId, profile, state, message: parsed.data.message, previousConfirmationId
+  });
+
+  let result: {
+    message: string;
+    trace: ToolTrace[];
+    providerMessages: ProviderMessage[];
+    [key: string]: any;
+  };
+  let failureStatus: number | undefined;
+  try {
+    if (process.env.AI_PROVIDER === 'openrouter' && process.env.AI_API_KEY?.trim()) {
+      const provider = await runToolCallingAgent({
+        apiKey: process.env.AI_API_KEY.trim(),
+        model: process.env.AI_MODEL || 'openai/gpt-4o-mini',
+        baseUrl: process.env.AI_BASE_URL,
+        systemPrompt: buildSystemPrompt(profile, state.constraints),
+        history: [...history, { role: 'user', content: parsed.data.message }],
+        tools: openRouterTools(),
+        executeTool
+      });
+      result = { ...provider, trace: provider.trace };
     } else {
-      const top = restaurants[0];
-      trace.push({ tool: 'get_menu', status: 'running' });
-      const menu = await getMenu(top.id);
-      trace[trace.length - 1].status = 'complete';
-      const allergens = JSON.parse(profile?.allergens || '[]') as string[];
-      const candidates = menu.dishes.filter((dish: any) => {
-        if (diet === 'veg' && dish.vegType !== 'veg') return false;
-        if (diet === 'jain' && !dish.jainFriendly) return false;
-        if (diet === 'eggetarian' && !['veg', 'egg'].includes(dish.vegType)) return false;
-        if (maxPrice && dish.price > maxPrice) return false;
-        const dishAllergens = dish.allergens.map((item: string) => item.toLowerCase().replace(/s$/, ''));
-        if (allergens.some((item) => dishAllergens.includes(item.toLowerCase().replace(/s$/, '')))) return false;
-        if (text.includes('spicy') && dish.spiceLevel < 4) return false;
-        return true;
-      }).slice(0, 5);
-      response = {
-        message: candidates.length
-          ? `I found ${top.name} in ${city}. Select a dish below, or say “add D0001” to add it to your cart.`
-          : `I found ${top.name}, but no dish on its menu is safely compatible with your restrictions. Would you like another cuisine or budget?`,
-        restaurants,
-        dishes: candidates,
-        trace
-      };
+      result = await deterministicAgentReply({
+        message: parsed.data.message, userId, profile, state, executeTool, previousConfirmationId
+      });
     }
-  } else if (/add\s+(D\d+)/.test(text)) {
-    const dishId = text.match(/add\s+(D\d+)/i)![1].toUpper();
-    try {
-      trace.push({ tool: 'add_to_cart', status: 'running' });
-      const cart = await addToCart(userId, dishId, 1);
-      trace[trace.length - 1].status = 'complete';
-      response = { message: 'Added the compatible dish to your cart.', cart, trace };
-    } catch (error: any) {
-      trace.push({ tool: 'add_to_cart', status: 'error' });
-      response = { message: error.message, trace };
-    }
-  } else if (/track|status/.test(text)) {
-    response = { message: 'Provide an order ID to track, for example: track TWM123.', trace };
-  } else {
-    response = {
-      message: 'Tell me the cuisine or dish, city, dietary preference, budget, and delivery-time limit. I will only recommend dishes that match your guardrails.',
-      trace
+  } catch (error) {
+    failureStatus = 502;
+    result = {
+      message: error instanceof Error ? error.message : 'Agent request failed.',
+      trace: [], providerMessages: []
     };
   }
 
-  res.json({ ...response, conversationId: parsed.data.conversationId || null });
+  const { providerMessages, trace, message, ...payload } = result;
+  const publicPayload = { ...payload };
+  const statusCode = failureStatus || 200;
+  await prisma.$transaction([
+    prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { state: JSON.stringify(state), title: conversation.title === 'New conversation' ? parsed.data.message.slice(0, 80) : conversation.title }
+    }),
+    prisma.conversationMessage.update({
+      where: { id: turn.assistantMessage.id },
+      data: {
+        content: message,
+        toolTrace: JSON.stringify({ publicTrace: trace, providerMessages, payload: publicPayload, statusCode })
+      }
+    })
+  ]);
+  const response = { ...publicPayload, message, trace, conversationId: conversation.id };
+  return res.status(statusCode).json(response);
 });
 
 const port = Number(process.env.PORT || 4000);

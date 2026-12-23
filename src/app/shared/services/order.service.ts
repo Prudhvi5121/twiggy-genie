@@ -13,31 +13,58 @@ export class OrderService {
 
   constructor(private http: HttpClient) {}
 
+  private mapStatus(status: string): OrderStatus {
+    const map: Record<string, OrderStatus> = {
+      PLACED: 'Pending',
+      ACCEPTED: 'Accepted',
+      PREPARING: 'Preparing',
+      OUT_FOR_DELIVERY: 'Ready',
+      DELIVERED: 'Completed',
+      CANCELLED: 'Rejected'
+    };
+    return map[status] || 'Pending';
+  }
+
+  private mapOrder(order: any): Order {
+    return {
+      id: order.id,
+      items: (order.items || []).map((item: any) => ({
+        id: item.dishId,
+        itemId: item.dishId,
+        name: item.name,
+        description: '',
+        price: item.price,
+        quantity: item.quantity,
+        category: '',
+        rating: 0,
+        image: '',
+        availability: true
+      })),
+      studentName: '',
+      studentEmail: '',
+      status: this.mapStatus(order.status),
+      total: order.total,
+      paymentMethod: order.paymentMethod === 'Online' ? 'Online' : 'Pay at Stall',
+      createdAt: order.createdAt,
+      pickupCode: order.id.slice(-6).toUpperCase(),
+      stallName: ''
+    };
+  }
+
   placeOrder(cartItems: CartItem[], paymentMethod: Order['paymentMethod']): Observable<Order> {
     return this.http.post<{ confirmationId: string }>('/api/orders/preview', {}).pipe(
-      switchMap((preview) => this.http.post<any>('/api/orders/place', { confirmationId: preview.confirmationId }).pipe(
-        switchMap((order) => {
-          const mapped: Order = {
-            id: order.id,
-            items: cartItems,
-            studentName: '',
-            studentEmail: '',
-            status: 'Pending',
-            total: order.total,
-            paymentMethod,
-            createdAt: order.createdAt,
-            pickupCode: order.id.slice(-6).toUpperCase(),
-            stallName: ''
-          };
-          return [mapped];
-        })
+      switchMap((preview) => this.http.post<any>('/api/orders/place', {
+        confirmationId: preview.confirmationId,
+        paymentMethod
+      }).pipe(
+        switchMap((order) => [this.mapOrder({ ...order, paymentMethod })])
       ))
     );
   }
 
   getOrders(): Observable<Order[]> {
     return this.http.get<Order[]>('/api/orders').pipe(
-      tap((orders) => this.ordersSignal.set(orders))
+      tap((orders) => this.ordersSignal.set(orders.map((order) => this.mapOrder(order))))
     );
   }
 
@@ -46,9 +73,18 @@ export class OrderService {
   }
 
   updateStatus(orderId: string, status: OrderStatus): Observable<Order> {
-    return this.http.patch<Order>(`/api/orders/${orderId}/status`, { status }).pipe(
+    const statusMap: Record<OrderStatus, string> = {
+      Pending: 'PLACED',
+      Accepted: 'ACCEPTED',
+      Preparing: 'PREPARING',
+      Ready: 'OUT_FOR_DELIVERY',
+      Completed: 'DELIVERED',
+      Rejected: 'CANCELLED'
+    };
+    return this.http.patch<any>(`/api/orders/${orderId}/status`, { status: statusMap[status] }).pipe(
       tap((updatedOrder) => {
-        const orders = this.ordersSignal().map((order) => (order.id === updatedOrder.id ? updatedOrder : order));
+        const mapped = this.mapOrder(updatedOrder);
+        const orders = this.ordersSignal().map((order) => (order.id === mapped.id ? mapped : order));
         this.ordersSignal.set(orders);
       })
     );

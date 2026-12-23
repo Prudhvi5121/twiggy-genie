@@ -12,8 +12,10 @@ Twiggy Genie is an AI-powered food ordering application built from the existing 
 - Live cart and price breakdown
 - Preview and single-use confirmation IDs
 - Order lifecycle simulation
-- Eight MCP tools on `/mcp`
-- Agent chat endpoint with real tool calls and visible traces
+- Ten authenticated MCP tools on `/mcp`, including cart quantity update and removal
+- Persistent, per-user conversations with context and request-id deduplication
+- Bounded OpenRouter tool-calling loop with validated commerce tools and a no-key deterministic fallback
+- Explicit order-preview confirmation, shared backend cart state, and visible tool traces
 - Premium dark responsive three-panel interface
 - Curated local food photography with lazy-loaded images and graceful fallbacks
 - Responsive menu cards with cuisine/diet details, search, filters, and incremental loading
@@ -101,47 +103,68 @@ Tools:
 1. `search_restaurants`
 2. `get_menu`
 3. `add_to_cart`
-4. `view_cart`
-5. `preview_order`
-6. `place_order`
-7. `track_order`
-8. `cancel_order`
+4. `update_cart_item`
+5. `remove_from_cart`
+6. `view_cart`
+7. `preview_order`
+8. `place_order`
+9. `track_order`
+10. `cancel_order`
 
 ## Tests
 
 ```powershell
+npm run test:agent
 npm run test:security
 npm run eval
 npm run build
 ```
 
-## Evaluation result
+The evaluation script executes the official intents against the locally running API and writes its results to `evals/eval-report.json`. Results are run-specific; run the command again for current results. `npm run test:agent` covers context extraction, references, duplicate tool calls, provider failures, and the orchestration round limit.
 
-The result is generated at [evals/eval-report.json](evals/eval-report.json).
-
-The latest local run executed 25 official intents:
-
-- 25 successful
-- 0 failed
-- 100% task success
-- 0 dietary violations
-- 0 allergen violations
-- 0 budget violations
-- 1.36 average tool calls
-- 331.28 ms average latency
-- $0 estimated external model cost
-
-The local agent uses actual commerce/MCP services and real dataset operations. It does not require or fabricate a paid AI-provider response. An external OpenAI-compatible provider can be added through environment variables, but is not required to execute the implemented commerce flow.
+The deterministic local fallback runs when `AI_API_KEY` is blank. To enable OpenRouter tool calling, set `AI_API_KEY` in the local `.env`; never put the key in source control or chat. `AI_BASE_URL` can point at an OpenAI-compatible endpoint for local mocked integration tests.
 
 ## Database
 
 The local Prisma SQLite database is `prisma/dev.db`. Production PostgreSQL is supported by changing the Prisma datasource and `DATABASE_URL`; the migration and seed data preserve dataset IDs.
 
-## Known limitations
+## Data and safety limits
 
-- The local agent is rule/tool orchestrated rather than a continuously streamed provider-model tool loop.
+- Dish ingredient details and cross-contamination data are not included. Empty allergen lists are unknown, not verified allergen-free. The agent reports that uncertainty and blocks order previews when explicit ingredient restrictions cannot be checked.
+- Jain filtering uses the explicit `jain_friendly` dataset flag; it cannot verify onion, garlic, or root vegetables.
+- Live model responses require a locally configured provider key. Unit tests use a mocked provider and do not claim a live model call was made.
 - Voice, WebSocket live tracking, and group ordering are not implemented.
+
+## Build notes
+
+- The menu component stylesheet is 11.24 kB against Angular's 6 kB component-style warning budget (12 kB error budget). It is retained rather than split or moved into global CSS solely to silence the warning; refine it with visual regression coverage.
+- `qrcode@1.5.4` provides a CommonJS entry and no ESM entry. It remains in use for order QR generation; Angular's optimization-bailout warning is expected until the QR implementation is replaced with an ESM-compatible alternative.
+- The remote Poppins font import was removed from the landing page in favor of a system font stack, eliminating its CSS font-inlining budget warning.
 - Deployment URLs and repository URLs require the user’s accounts and credentials.
+
+## Verification summary
+
+Verified on 23 December 2026:
+
+- Angular production build: passed
+- Angular component tests: 2/2 passed
+- Agent unit tests: 6/6 passed
+- Live security/API tests: passed
+- MCP initialization and tools list: passed
+- Official evaluation: 40/40 passed
+- Dietary violations: 0
+- Allergen violations: 0
+- Budget violations: 0
+- Frontend: `http://127.0.0.1:4200`
+- Backend: `http://127.0.0.1:4000`
+- MCP: `http://127.0.0.1:4000/mcp`
+
+The fallback mode is active when no provider key is configured. The real OpenRouter-compatible tool-calling integration remains available through the documented environment variables.
+
+## Screenshots
+
+- [Desktop Genie chat](public/screenshots/chat-desktop.png)
+- [Mobile cart](public/screenshots/cart-mobile.png)
 
 ## Production deployment
 

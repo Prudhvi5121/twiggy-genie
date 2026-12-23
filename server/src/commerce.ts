@@ -25,11 +25,13 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
 }
 
 export function normalizeAllergen(value: string) {
-  return value.toLowerCase().replace(/[_-]/g, ' ').replace(/s$/, '').trim();
+  const normalized = value.toLowerCase().replace(/[_-]/g, ' ').replace(/s$/, '').trim();
+  if (['milk', 'lactose'].includes(normalized)) return 'dairy';
+  return normalized;
 }
 
 export function dishMatchesDiet(dish: { vegType: string; jainFriendly: boolean }, diet: Diet) {
-  if (diet === 'jain') return dish.jainFriendly && dish.vegType !== 'nonveg';
+  if (diet === 'jain') return dish.jainFriendly && dish.vegType === 'veg';
   if (diet === 'veg') return dish.vegType === 'veg';
   if (diet === 'eggetarian') return dish.vegType === 'veg' || dish.vegType === 'egg';
   return true;
@@ -47,7 +49,11 @@ export async function getProfile(userId: string) {
 export async function searchRestaurants(input: {
   city?: string;
   cuisine?: string;
+  dishQuery?: string;
   diet?: Diet;
+  allergens?: string[];
+  minSpiceLevel?: number;
+  maxSpiceLevel?: number;
   maxPrice?: number;
   minRating?: number;
   maxEtaMinutes?: number;
@@ -57,7 +63,6 @@ export async function searchRestaurants(input: {
   const restaurants = await prisma.restaurant.findMany({
     where: {
       ...(input.city ? { city: input.city } : {}),
-      ...(input.cuisine ? { cuisine: { contains: input.cuisine, mode: 'insensitive' } } : {}),
       ...(input.minRating ? { rating: { gte: input.minRating } } : {})
     },
     include: { dishes: true }
@@ -67,10 +72,20 @@ export async function searchRestaurants(input: {
     : cityCenters[input.city || 'Bengaluru'] || cityCenters.Bengaluru;
 
   return restaurants
+    .filter((restaurant) => !input.cuisine || restaurant.cuisine.toLowerCase().includes(input.cuisine.toLowerCase()))
     .map((restaurant) => {
       const compatible = restaurant.dishes.filter((dish) => {
         if (input.diet && !dishMatchesDiet(dish, input.diet)) return false;
+        if (input.allergens?.length && dishContainsAllergen(dish, input.allergens)) return false;
         if (input.maxPrice && dish.price > input.maxPrice) return false;
+        if (input.minSpiceLevel !== undefined && dish.spiceLevel < input.minSpiceLevel) return false;
+        if (input.maxSpiceLevel !== undefined && dish.spiceLevel > input.maxSpiceLevel) return false;
+        if (input.dishQuery) {
+          const normalizeWord = (word: string) => word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
+          const words = input.dishQuery.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(normalizeWord);
+          const name = ` ${dish.name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(normalizeWord).join(' ')} `;
+          if (!words.every((word) => name.includes(` ${word} `))) return false;
+        }
         return true;
       });
       const quickestPrep = compatible.length
@@ -85,12 +100,14 @@ export async function searchRestaurants(input: {
         cuisine: restaurant.cuisine,
         rating: restaurant.rating,
         isOpen: restaurant.isOpen,
+        travelMinutes,
         deliveryEtaMinutes: quickestPrep + travelMinutes,
         distanceKm: Math.round(distanceKm * 10) / 10,
         compatibleDishes: compatible.length
       };
     })
     .filter((restaurant) => restaurant.isOpen)
+    .filter((restaurant) => restaurant.compatibleDishes > 0)
     .filter((restaurant) => !input.maxEtaMinutes || restaurant.deliveryEtaMinutes <= input.maxEtaMinutes)
     .sort((a, b) => b.rating - a.rating);
 }
@@ -113,10 +130,16 @@ export async function getMenu(restaurantId: string) {
       jainFriendly: dish.jainFriendly,
       spiceLevel: dish.spiceLevel,
       allergens: JSON.parse(dish.allergens),
+      allergenInformation: JSON.parse(dish.allergens || '[]').length
+        ? 'Listed allergens only; ingredients and cross-contamination are not available.'
+        : 'Unknown; the dataset lists no allergens, which does not verify this dish is allergen-free.',
+      ingredientDataAvailable: false,
+      crossContaminationKnown: false,
       price: dish.price,
       prepMinutes: dish.prepMinutes,
       rating: dish.rating
-    }))
+    })),
+    dietaryDataNotice: 'Jain-friendly status is based only on the explicit dataset flag. Ingredients and cross-contamination are not documented; confirm restrictions with the restaurant.'
   };
 }
 
@@ -129,7 +152,7 @@ export async function ensureCart(userId: string) {
   });
 }
 
-export async function addToCart(userId: string, dishId: string, quantity: number) {
+export async function addToCart(userId: string, dishId: string, quantity: number, extraAllergens: string[] = []) {
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
     throw Object.assign(new Error('Quantity must be between 1 and 20'), { status: 400 });
   }
@@ -140,10 +163,14 @@ export async function addToCart(userId: string, dishId: string, quantity: number
   if (profile) {
     const diet = profile.diet as Diet;
     if (!dishMatchesDiet(dish, diet)) throw Object.assign(new Error(`Dish violates your ${diet} dietary preference`), { status: 422 });
-    const allergens = JSON.parse(profile.allergens || '[]') as string[];
+    const allergens = [...JSON.parse(profile.allergens || '[]') as string[], ...extraAllergens];
     if (dishContainsAllergen(dish, allergens)) throw Object.assign(new Error('Dish contains one of your declared allergens'), { status: 422 });
   }
   const cart = await ensureCart(userId);
+  const existingRestaurantId = cart.items[0]?.dish.restaurantId;
+  if (existingRestaurantId && existingRestaurantId !== dish.restaurantId) {
+    throw Object.assign(new Error('Your cart can contain one restaurant at a time. Remove the current items before switching restaurants.'), { status: 409 });
+  }
   await prisma.cartItem.upsert({
     where: { cartId_dishId: { cartId: cart.id, dishId } },
     create: { cartId: cart.id, dishId, quantity },
@@ -154,10 +181,27 @@ export async function addToCart(userId: string, dishId: string, quantity: number
 
 export async function updateCartItem(userId: string, dishId: string, quantity: number) {
   const cart = await ensureCart(userId);
+  const existing = await prisma.cartItem.findUnique({
+    where: { cartId_dishId: { cartId: cart.id, dishId } }
+  });
+  if (!existing) throw Object.assign(new Error('Dish is not in the cart'), { status: 404 });
   if (quantity <= 0) {
     await prisma.cartItem.deleteMany({ where: { cartId: cart.id, dishId } });
   } else {
-    if (quantity > 20) throw Object.assign(new Error('Quantity must be between 1 and 20'), { status: 400 });
+    if (!Number.isInteger(quantity) || quantity > 20) throw Object.assign(new Error('Quantity must be between 1 and 20'), { status: 400 });
+    if (quantity > existing.quantity) {
+      const dish = await prisma.dish.findUnique({ where: { id: dishId }, include: { restaurant: true } });
+      if (!dish) throw Object.assign(new Error('Dish not found'), { status: 404 });
+      if (!dish.restaurant.isOpen) throw Object.assign(new Error('Restaurant is closed'), { status: 409 });
+      const profile = await getProfile(userId);
+      if (profile) {
+        const diet = profile.diet as Diet;
+        if (!dishMatchesDiet(dish, diet)) throw Object.assign(new Error(`Dish violates your ${diet} dietary preference`), { status: 422 });
+        if (dishContainsAllergen(dish, JSON.parse(profile.allergens || '[]') as string[])) {
+          throw Object.assign(new Error('Dish contains one of your declared allergens'), { status: 422 });
+        }
+      }
+    }
     await prisma.cartItem.updateMany({ where: { cartId: cart.id, dishId }, data: { quantity } });
   }
   return viewCart(userId);
@@ -205,7 +249,10 @@ export function cartSnapshot(cart: Awaited<ReturnType<typeof viewCart>>) {
     .join('|');
 }
 
-export async function previewOrder(userId: string) {
+export async function previewOrder(userId: string, extraAllergens: string[] = [], excludedIngredients: string[] = []) {
+  if (excludedIngredients.length) {
+    throw Object.assign(new Error('The dataset does not document ingredients, so these restrictions cannot be verified for a safe order preview.'), { status: 422 });
+  }
   const cart = await viewCart(userId);
   if (!cart.items.length) throw Object.assign(new Error('Cart is empty'), { status: 400 });
   const restaurants = await prisma.restaurant.findMany({
@@ -214,7 +261,7 @@ export async function previewOrder(userId: string) {
   if (!restaurants[0]?.isOpen) throw Object.assign(new Error('Restaurant is closed'), { status: 409 });
   const profile = await getProfile(userId);
   if (profile) {
-    const allergens = JSON.parse(profile.allergens || '[]') as string[];
+    const allergens = [...JSON.parse(profile.allergens || '[]') as string[], ...extraAllergens];
     for (const item of cart.items) {
       const dish = await prisma.dish.findUnique({ where: { id: item.dishId } });
       if (!dish) throw Object.assign(new Error('A cart item no longer exists'), { status: 409 });
@@ -241,7 +288,13 @@ export async function previewOrder(userId: string) {
   };
 }
 
-export async function placeOrder(userId: string, confirmationId: string) {
+export async function placeOrder(
+  userId: string,
+  confirmationId: string,
+  paymentMethod: 'Pay at Stall' | 'Online' = 'Online',
+  extraAllergens: string[] = [],
+  excludedIngredients: string[] = []
+) {
   if (!confirmationId) throw Object.assign(new Error('A valid preview confirmation ID is required'), { status: 400 });
   return prisma.$transaction(async (tx) => {
     const confirmation = await tx.orderConfirmation.findUnique({ where: { id: confirmationId } });
@@ -249,6 +302,9 @@ export async function placeOrder(userId: string, confirmationId: string) {
     if (confirmation.userId !== userId) throw Object.assign(new Error('Confirmation does not belong to this user'), { status: 403 });
     if (confirmation.usedAt) throw Object.assign(new Error('Confirmation has already been used'), { status: 409 });
     if (confirmation.expiresAt <= new Date()) throw Object.assign(new Error('Confirmation has expired'), { status: 410 });
+    if (excludedIngredients.length) {
+      throw Object.assign(new Error('The dataset does not document ingredients, so these restrictions cannot be verified for a safe order.'), { status: 422 });
+    }
 
     const txCartItems = await tx.cartItem.findMany({
       where: { cart: { userId } },
@@ -287,7 +343,7 @@ export async function placeOrder(userId: string, confirmationId: string) {
         Math.max(8, Math.round(haversineKm(destination, { lat: restaurant.lat, lng: restaurant.lng }) / 25 * 60))
       : 0;
     if (profile) {
-      const allergens = JSON.parse(profile.allergens || '[]') as string[];
+      const allergens = [...JSON.parse(profile.allergens || '[]') as string[], ...extraAllergens];
       for (const item of cart.items) {
         const dish = await tx.dish.findUnique({ where: { id: item.dishId } });
         if (!dish || !dishMatchesDiet(dish, profile.diet as Diet) || dishContainsAllergen(dish, allergens)) {
@@ -310,6 +366,7 @@ export async function placeOrder(userId: string, confirmationId: string) {
         taxes: cart.taxes,
         total: cart.total,
         etaMinutes,
+        paymentMethod,
         statusHistory: { create: { status: 'PLACED' } },
         items: {
           create: await Promise.all(cart.items.map(async (item) => {

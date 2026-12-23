@@ -22,6 +22,7 @@ import { CartService } from './shared/services/cart.service';
         <nav class="side-nav" aria-label="Primary navigation">
           <a routerLink="/student"><span class="nav-icon">◎</span> Genie chat</a>
           <a routerLink="/student/menu"><span class="nav-icon">⌂</span> Restaurants</a>
+          <a routerLink="/student/cart"><span class="nav-icon">▢</span> Cart <span class="nav-count">{{ cartCount() }}</span></a>
           <a routerLink="/student/orders"><span class="nav-icon">◇</span> My orders</a>
           <a routerLink="/student/profile"><span class="nav-icon">○</span> Profile</a>
         </nav>
@@ -44,7 +45,7 @@ export class App {
   constructor(public theme: ThemeService, public auth: AuthService, private cart: CartService, private router: Router) {
     document.documentElement.dataset['theme'] = theme.theme();
     document.title = 'Twiggy Genie';
-    const updateAuthPage = () => {
+    const     updateAuthPage = () => {
       const path = this.router.url.split('?')[0].split('#')[0];
       this.isAuthPage.set(['/login', '/register', '/forgot-password'].includes(path));
     };

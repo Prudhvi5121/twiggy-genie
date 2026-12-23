@@ -5,6 +5,14 @@ import { prisma } from './commerce';
 
 export type AuthUser = { id: string; email: string; role: string };
 
+declare global {
+  namespace Express {
+    interface Request {
+      authUser?: AuthUser;
+    }
+  }
+}
+
 export function jwtSecret() {
   return process.env.JWT_SECRET || 'development-only-change-this-secret';
 }
@@ -25,7 +33,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     const user = verifyToken(header.slice(7));
     const exists = await prisma.user.findUnique({ where: { id: user.id } });
     if (!exists) return res.status(401).json({ error: 'Invalid user' });
-    (req as Request & { authUser: AuthUser }).authUser = user;
+    req.authUser = user;
     next();
   } catch {
     res.status(401).json({ error: 'Invalid or expired bearer token' });

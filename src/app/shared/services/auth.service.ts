@@ -28,6 +28,12 @@ export class AuthService {
     return this.login(email, password);
   }
 
+  loginAsDemo(): Observable<{ token: string; user: User }> {
+    return this.http.post<{ token: string; user: User }>('/api/auth/demo', {}).pipe(
+      tap((result) => this.persistSession(result.user, result.token))
+    );
+  }
+
   register(name: string, email: string, password: string): Observable<{ token: string; user: User }> {
     return this.http.post<{ token: string; user: User }>('/api/auth/register', { name, email, password }).pipe(
       tap((result) => this.persistSession(result.user, result.token))
@@ -47,11 +53,26 @@ export class AuthService {
     return this.http.post<{ message: string }>('/api/auth/forgot-password', { email });
   }
 
+  getProfile(): Observable<any> {
+    return this.http.get<any>('/api/profile');
+  }
+
+  updateProfile(profile: {
+    name?: string;
+    diet?: 'veg' | 'jain' | 'eggetarian' | 'nonveg';
+    allergens?: string[];
+    city?: 'Bengaluru' | 'Mumbai' | 'Delhi' | 'Hyderabad' | 'Chennai' | 'Pune';
+    budget?: number;
+    address?: string;
+  }): Observable<any> {
+    return this.http.patch<any>('/api/profile', profile);
+  }
+
   private persistSession(user: User, token: string): void {
     this.token.set(token);
-    this.currentUser.set({ ...user, role: 'student' });
+    this.currentUser.set(user);
     localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...user, role: 'student' }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
   }
 
   private clearSession(): void {

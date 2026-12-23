@@ -22,7 +22,7 @@ export class CheckoutComponent {
   loading = false;
   form: FormGroup;
 
-  constructor(private fb: FormBuilder, private cart: CartService, private order: OrderService, private auth: AuthService, private router: Router) {
+  constructor(private fb: FormBuilder, public cart: CartService, private order: OrderService, private auth: AuthService, private router: Router) {
     this.form = this.fb.group({
       paymentMethod: ['Pay at Stall', Validators.required]
     });

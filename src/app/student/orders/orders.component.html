@@ -5,7 +5,7 @@
         <p class="eyebrow">Orders</p>
         <h1>Track your recent campus orders.</h1>
       </div>
-      <a routerLink="/student/home" class="text-link">Back to home</a>
+      <a routerLink="/student" class="text-link">Back to home</a>
     </div>
 
     <div *ngIf="orders.length; else emptyState" class="order-list">
@@ -35,21 +35,6 @@
           <img *ngIf="qrCodeMap()[order.id]" [src]="qrCodeMap()[order.id]" alt="QR code for {{ order.id }}" />
         </div>
 
-        <div class="feedback-card" *ngIf="order.status === 'Completed'">
-          <ng-container *ngIf="order.rating; else reviewBlock">
-            <p class="feedback-title">You rated this order</p>
-            <div class="feedback-score">{{ order.rating }}/5</div>
-            <p class="feedback-message">{{ order.review }}</p>
-          </ng-container>
-          <ng-template #reviewBlock>
-            <p class="feedback-title">Rate your pickup experience</p>
-            <div class="rating-controls">
-              <button type="button" *ngFor="let star of [1,2,3,4,5]" class="star" [class.active]="(reviewDrafts[order.id]?.rating ?? 0) >= star" (click)="setRating(order.id, star)">★</button>
-            </div>
-            <textarea rows="4" placeholder="Write a note about your meal..." (input)="setReview(order.id, $any($event.target).value)"></textarea>
-            <button type="button" class="btn btn-primary" (click)="submitReview(order.id)">Submit review</button>
-          </ng-template>
-        </div>
       </article>
     </div>
   </section>

@@ -46,7 +46,7 @@
             <span class="label">Email address</span>
             <div class="input-wrap">
               <span class="input-icon">✉</span>
-              <input formControlName="identifier" placeholder="Enter your email" />
+              <input formControlName="identifier" type="email" autocomplete="email" placeholder="Enter your email" />
             </div>
           </label>
 
@@ -54,13 +54,16 @@
             <span class="label">Password</span>
             <div class="input-wrap">
               <span class="input-icon">🔐</span>
-              <input formControlName="password" type="password" placeholder="Enter your password" />
+              <input formControlName="password" type="password" autocomplete="current-password" placeholder="Enter your password" />
             </div>
           </label>
 
           <button type="submit" class="btn-login" [disabled]="loading">
             <span *ngIf="loading">⏳</span>
             Sign In
+          </button>
+          <button type="button" class="btn-demo" (click)="signInAsDemo()" [disabled]="loading">
+            Use Demo Account
           </button>
           <p class="error" *ngIf="error">{{ error }}</p>
           <p class="success" *ngIf="success">{{ success }}</p>

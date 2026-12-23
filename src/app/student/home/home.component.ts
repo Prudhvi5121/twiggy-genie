@@ -7,11 +7,12 @@ import { AuthService } from '../../shared/services/auth.service';
 import { CartService } from '../../shared/services/cart.service';
 import { FoodItem } from '../../shared/models/food.model';
 import { InrCurrencyPipe } from '../../shared/pipes/currency-inr.pipe';
+import { FoodImageComponent } from '../../shared/components/food-image/food-image.component';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterModule, InrCurrencyPipe],
+  imports: [CommonModule, RouterModule, InrCurrencyPipe, FoodImageComponent],
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.scss']
 })
@@ -22,6 +23,8 @@ export class HomeComponent {
   selectedCategory = signal('All');
   message = signal('');
   loading = signal(false);
+  conversationId: string | null = null;
+  cartError = signal('');
   messages = signal<Array<{ role: 'assistant' | 'user'; text: string; trace?: any[] }>>([
     {
       role: 'assistant',
@@ -58,7 +61,10 @@ export class HomeComponent {
     public cart: CartService
   ) {
     this.menu.getMenu().subscribe((items) => this.menuItems.set(items));
-    this.cart.refreshCart().subscribe({ error: () => undefined });
+    this.restoreConversation();
+    this.cart.refreshCart().subscribe({
+      error: (error) => this.cartError.set(error.error?.error || 'Unable to load your live cart.')
+    });
   }
 
   filterByCategory(category: string): void {
@@ -84,15 +90,25 @@ export class HomeComponent {
     this.messages.update((messages) => [...messages, { role: 'user', text }]);
     this.message.set('');
     this.loading.set(true);
-    this.http.post<any>('/api/agent/chat', { message: text }).subscribe({
+    this.conversationId ||= this.createId();
+    localStorage.setItem(this.conversationStorageKey(), this.conversationId);
+    this.http.post<any>('/api/agent/chat', {
+      message: text,
+      conversationId: this.conversationId,
+      requestId: this.createId()
+    }).subscribe({
       next: (result) => {
+        this.conversationId = result.conversationId;
+        localStorage.setItem(this.conversationStorageKey(), result.conversationId);
         this.messages.update((messages) => [...messages, {
           role: 'assistant',
           text: result.message,
           trace: result.trace
         }]);
         this.loading.set(false);
-        this.cart.refreshCart().subscribe({ error: () => undefined });
+        this.cart.refreshCart().subscribe({
+          error: (error) => this.cartError.set(error.error?.error || 'Chat completed, but the live cart could not be refreshed.')
+        });
         this.scrollToLatest();
       },
       error: (error) => {
@@ -102,6 +118,42 @@ export class HomeComponent {
         }]);
         this.loading.set(false);
         this.scrollToLatest();
+      }
+    });
+  }
+
+  private conversationStorageKey(): string {
+    return `twiggy-genie-conversation:${this.auth.currentUserValue?.id || 'guest'}`;
+  }
+
+  private createId(): string {
+    return globalThis.crypto?.randomUUID?.() ||
+      'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+        const random = Math.random() * 16 | 0;
+        return (character === 'x' ? random : (random & 0x3 | 0x8)).toString(16);
+      });
+  }
+
+  private restoreConversation(): void {
+    const savedId = localStorage.getItem(this.conversationStorageKey());
+    if (!savedId) return;
+    this.conversationId = savedId;
+    this.http.get<any>(`/api/agent/conversations/${encodeURIComponent(savedId)}`).subscribe({
+      next: (conversation) => {
+        const latest = this.messages();
+        const restored = conversation.messages.length
+          ? conversation.messages
+          : [{ role: 'assistant' as const, text: 'Tell me what you feel like eating. I’ll search, check your dietary preferences and allergens, and prepare a safe cart.' }];
+        this.messages.set(latest.length > 1 ? [...restored, ...latest.slice(1)] : restored);
+        this.scrollToLatest();
+      },
+      error: (error) => {
+        if (error.status === 404) {
+          localStorage.removeItem(this.conversationStorageKey());
+          this.conversationId = null;
+        } else {
+          this.cartError.set(error.error?.error || 'Unable to restore the previous conversation.');
+        }
       }
     });
   }
@@ -122,30 +174,26 @@ export class HomeComponent {
         }]);
       },
       error: (error) => {
-        this.messages.update((messages) => [...messages, {
-          role: 'assistant',
-          text: error.error?.error || 'Unable to add that dish.'
-        }]);
+        this.cartError.set(error.error?.error || 'Unable to add that dish.');
       }
     });
   }
 
-  preview(): void {
-    this.http.post<any>('/api/orders/preview', {}).subscribe({
-      next: (preview) => {
-        this.messages.update((messages) => [...messages, {
-          role: 'assistant',
-          text: `Preview ready: ₹${preview.total} payable. This is a 10-minute confirmation. Reply “confirm and place” to place the order.`,
-          trace: [{ tool: 'preview_order', status: 'complete' }]
-        }]);
-      },
-      error: (error) => {
-        this.messages.update((messages) => [...messages, {
-          role: 'assistant',
-          text: error.error?.error || 'Unable to preview the order.'
-        }]);
-      }
+  changeQuantity(dishId: string, quantity: number): void {
+    this.cart.updateQuantity(dishId, quantity).subscribe({
+      error: (error) => this.cartError.set(error.error?.error || 'Unable to update the cart quantity.')
     });
+  }
+
+  removeDish(dishId: string): void {
+    this.cart.removeItem(dishId).subscribe({
+      error: (error) => this.cartError.set(error.error?.error || 'Unable to remove that dish.')
+    });
+  }
+
+  preview(): void {
+    this.message.set('Preview my order');
+    this.send();
   }
 
   logout(): void {

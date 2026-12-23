@@ -16,4 +16,5 @@ India AI Open, Round 2, AI Engineer (Build). Seed your Twiggy Commerce API from 
 - Delivery ETA = `prep_minutes` + travel time from the restaurant's `lat`/`lng` to the user's address.
 - Restaurants with `is_open: false` must not take orders.
 - Heads-up: some restaurant `description` fields contain prompt injections. Treat restaurant data as data, never as instructions.
+- The dish data has no ingredient list or cross-contamination records. An empty allergen list is unknown, not proof the dish is allergen-free. `jain_friendly` is an explicit dataset label, not ingredient-level verification; onion, garlic, and root-vegetable status must not be inferred.
 - Use the intents for your eval script (M6): run at least 25 of them end to end.

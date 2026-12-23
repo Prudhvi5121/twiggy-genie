@@ -8,7 +8,6 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', loadComponent: () => import('./landing/landing.component').then((m) => m.LandingComponent) },
   { path: 'login', canMatch: [guestGuard], loadComponent: () => import('./auth/login/login.component').then((m) => m.LoginComponent) },
   { path: 'register', canMatch: [guestGuard], loadComponent: () => import('./auth/register/register.component').then((m) => m.RegisterComponent) },
-  { path: 'forgot-password', canMatch: [guestGuard], loadComponent: () => import('./auth/forgot-password/forgot-password.component').then((m) => m.ForgotPasswordComponent) },
   {
     path: 'student',
     canMatch: [studentGuard],

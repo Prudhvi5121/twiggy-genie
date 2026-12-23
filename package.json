@@ -14,7 +14,9 @@
     "db:seed": "tsx server/src/seed.ts",
     "dev": "concurrently -n web,api -c cyan,green \"npm start\" \"npm run server\"",
     "eval": "tsx server/src/evaluate.ts",
-    "test:security": "tsx server/src/security-test.ts"
+    "test:security": "tsx server/src/security-test.ts",
+    "test:agent": "tsx --test server/src/agent.test.ts",
+    "test:backend": "npm run test:agent && npm run test:security && npm run eval"
   },
   "prettier": {
     "printWidth": 100,

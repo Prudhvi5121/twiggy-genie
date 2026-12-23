@@ -15,3 +15,62 @@
 .profile-details p {
   margin: 0.75rem 0;
 }
+
+.profile-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.profile-form label {
+  display: grid;
+  gap: 0.45rem;
+  color: #5d4b3d;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.profile-form input,
+.profile-form select {
+  min-height: 44px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #ddd5cd;
+  border-radius: 10px;
+  background: #fff;
+  color: #1b1b1b;
+  padding: 0 0.75rem;
+  font: inherit;
+}
+
+.profile-form input:disabled {
+  background: #f4f1ed;
+  color: #777;
+}
+
+.save-button {
+  grid-column: 1 / -1;
+  min-height: 46px;
+  border: 0;
+  border-radius: 10px;
+  background: #ff7a1a;
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.profile-message,
+.profile-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 700;
+}
+
+.profile-message { color: #21845a; }
+.profile-error { color: #b83a30; }
+
+@media (max-width: 600px) {
+  .profile-shell { padding: 1rem; }
+  .profile-panel { padding: 1.25rem; }
+  .profile-form { grid-template-columns: 1fr; }
+}

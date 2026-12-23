@@ -22,6 +22,18 @@
         <h2>Order summary</h2>
         <p>{{ items.length }} items</p>
         <div class="summary-row">
+          <span>Subtotal</span>
+          <span>{{ cart.subtotal() | inrCurrency }}</span>
+        </div>
+        <div class="summary-row">
+          <span>Delivery fee</span>
+          <span>{{ cart.deliveryFee() | inrCurrency }}</span>
+        </div>
+        <div class="summary-row">
+          <span>Taxes</span>
+          <span>{{ cart.taxes() | inrCurrency }}</span>
+        </div>
+        <div class="summary-row">
           <span>Total</span>
           <span>{{ total | inrCurrency }}</span>
         </div>

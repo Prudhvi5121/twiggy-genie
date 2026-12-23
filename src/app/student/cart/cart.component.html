@@ -11,6 +11,7 @@
     <div *ngIf="items().length; else emptyState" class="cart-grid">
       <div class="item-list">
         <article *ngFor="let item of items()" class="cart-item">
+          <app-food-image [name]="item.name" [category]="item.category" [image]="item.image" />
           <div>
             <h2>{{ item.name }}</h2>
             <p>{{ item.description }}</p>
@@ -34,8 +35,12 @@
           <span>{{ subtotal() | inrCurrency }}</span>
         </div>
         <div class="summary-row">
-          <span>Fees</span>
-          <span>₹0.00</span>
+          <span>Delivery fee</span>
+          <span>{{ deliveryFee() | inrCurrency }}</span>
+        </div>
+        <div class="summary-row">
+          <span>Taxes</span>
+          <span>{{ taxes() | inrCurrency }}</span>
         </div>
         <div class="summary-row total">
           <span>Total</span>

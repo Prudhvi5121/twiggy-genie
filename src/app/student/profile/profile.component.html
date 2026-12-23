@@ -4,11 +4,42 @@
       <p class="eyebrow">Your profile</p>
       <h1>{{ auth.currentUserValue?.name || 'Student' }}</h1>
     </div>
-    <div class="profile-details">
-      <p><strong>Email</strong></p>
-      <p>{{ auth.currentUserValue?.email }}</p>
-      <p><strong>Role</strong></p>
-      <p>{{ auth.currentUserValue?.role }}</p>
-    </div>
+    <form [formGroup]="form" (ngSubmit)="save()" class="profile-form">
+      <label>
+        <span>Name</span>
+        <input formControlName="name" autocomplete="name" />
+      </label>
+      <label>
+        <span>Email</span>
+        <input [value]="auth.currentUserValue?.email || ''" disabled />
+      </label>
+      <label>
+        <span>Dietary preference</span>
+        <select formControlName="diet">
+          <option *ngFor="let diet of diets" [value]="diet.value">{{ diet.label }}</option>
+        </select>
+      </label>
+      <label>
+        <span>Allergens (comma separated)</span>
+        <input formControlName="allergens" placeholder="peanut, dairy" />
+      </label>
+      <label>
+        <span>City</span>
+        <select formControlName="city">
+          <option *ngFor="let city of cities" [value]="city">{{ city }}</option>
+        </select>
+      </label>
+      <label>
+        <span>Budget (₹)</span>
+        <input formControlName="budget" type="number" min="1" />
+      </label>
+      <label>
+        <span>Delivery address</span>
+        <input formControlName="address" autocomplete="street-address" placeholder="Address" />
+      </label>
+      <button type="submit" class="save-button" [disabled]="saving">{{ saving ? 'Saving…' : 'Save preferences' }}</button>
+      <p class="profile-message" *ngIf="message">{{ message }}</p>
+      <p class="profile-error" *ngIf="error">{{ error }}</p>
+    </form>
   </section>
 </main>

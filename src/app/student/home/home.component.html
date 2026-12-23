@@ -44,8 +44,10 @@
         <p class="overline">CURRENT ORDER</p>
         <h2>Your cart</h2>
       </div>
-      <span class="cart-count">{{ cart.items().length }}</span>
+      <span class="cart-count">{{ cart.count() }}</span>
     </header>
+
+    <p class="cart-error" role="alert" *ngIf="cartError()">{{ cartError() }}</p>
 
     <div class="cart-empty" *ngIf="!cart.items().length">
       <div class="empty-icon">◇</div>
@@ -55,24 +57,26 @@
 
     <div class="cart-items" *ngIf="cart.items().length">
       <article *ngFor="let item of cart.items()" class="cart-item">
-        <div class="cart-food">{{ item.name.slice(0, 1) }}</div>
+        <app-food-image [name]="item.name" [category]="item.category" [image]="item.image" loading="lazy" />
         <div class="cart-item-info">
           <h3>{{ item.name }}</h3>
           <p>{{ item.price | inrCurrency }}</p>
         </div>
         <div class="quantity">
-          <button type="button" (click)="cart.updateQuantity(item.itemId || item.id, item.quantity - 1).subscribe()" [disabled]="item.quantity <= 1">−</button>
+          <button type="button" (click)="changeQuantity(item.itemId || item.id, item.quantity - 1)" aria-label="Decrease quantity">−</button>
           <span>{{ item.quantity }}</span>
-          <button type="button" (click)="cart.addItem(item.itemId || item.id, 1).subscribe()">+</button>
+          <button type="button" (click)="changeQuantity(item.itemId || item.id, item.quantity + 1)" [disabled]="item.quantity >= 20" aria-label="Increase quantity">+</button>
         </div>
+        <button type="button" class="remove-item" (click)="removeDish(item.itemId || item.id)" aria-label="Remove dish">×</button>
       </article>
     </div>
 
     <div class="cart-summary" *ngIf="cart.items().length">
       <div><span>Subtotal</span><strong>{{ cart.subtotal() | inrCurrency }}</strong></div>
-      <div><span>Delivery</span><strong>₹40</strong></div>
-      <div><span>Taxes</span><strong>₹{{ (cart.subtotal() * 0.05) | number:'1.0-0' }}</strong></div>
-      <div class="total"><span>Total</span><strong>₹{{ cart.subtotal() + 40 + (cart.subtotal() * 0.05) | number:'1.0-0' }}</strong></div>
+      <div><span>Delivery</span><strong>{{ cart.deliveryFee() | inrCurrency }}</strong></div>
+      <div><span>Taxes</span><strong>{{ cart.taxes() | inrCurrency }}</strong></div>
+      <div class="total"><span>Total</span><strong>{{ cart.total() | inrCurrency }}</strong></div>
+      <div *ngIf="cart.etaMinutes()"><span>Estimated delivery</span><strong>{{ cart.etaMinutes() }} min</strong></div>
       <button type="button" class="checkout" (click)="preview()">Preview & confirm</button>
     </div>
   </aside>
