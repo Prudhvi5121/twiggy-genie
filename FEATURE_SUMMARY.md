@@ -19,6 +19,9 @@
 - Local deterministic fallback with optional OpenRouter-compatible provider
 - Responsive desktop and mobile navigation
 - Local curated food photography with fallback handling
+- Structured food recommendation cards and meal-first filtering
+- Small-screen cart drawer and stale-session recovery
+- Production CORS support for the Vercel frontend
 
 ## Explicit limitations
 
@@ -28,3 +31,4 @@
 - Ingredient recipes and cross-contamination are not documented
 - Voice, WebSocket tracking and group ordering are not implemented
 - External AI responses require a provider key
+- Free-tier Render SQLite is ephemeral; durable storage requires a paid persistent disk or managed PostgreSQL

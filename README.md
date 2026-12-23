@@ -147,17 +147,20 @@ The local Prisma SQLite database is `prisma/dev.db`. Production PostgreSQL is su
 Verified on 23 December 2026:
 
 - Angular production build: passed
-- Angular component tests: 2/2 passed
-- Agent unit tests: 6/6 passed
+- Angular component tests: 4/4 passed
+- Agent unit tests: 7/7 passed
 - Live security/API tests: passed
 - MCP initialization and tools list: passed
+- Live Render MCP initialize/tools/list: passed
+- Live Render demo and normal demo-account login: passed
+- Live Render CORS preflight for the Vercel frontend: passed
 - Official evaluation: 40/40 passed
 - Dietary violations: 0
 - Allergen violations: 0
 - Budget violations: 0
-- Frontend: `http://127.0.0.1:4200`
-- Backend: `http://127.0.0.1:4000`
-- MCP: `http://127.0.0.1:4000/mcp`
+- Frontend production URL: `https://twiggy-genie-iota.vercel.app`
+- Backend production URL: `https://twiggy-genie-api-de8l.onrender.com`
+- MCP production URL: `https://twiggy-genie-api-de8l.onrender.com/mcp`
 
 The fallback mode is active when no provider key is configured. The real OpenRouter-compatible tool-calling integration remains available through the documented environment variables.
 

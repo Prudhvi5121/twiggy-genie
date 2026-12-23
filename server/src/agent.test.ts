@@ -13,6 +13,7 @@ describe('meal recommendations', () => {
       { name: 'Rasmalai' },
       { name: 'Idli Sambar' },
       { name: 'Bhel Puri' },
+      { name: 'Peanut Chikki (Special)' },
       { name: 'Paneer Biryani' }
     ];
 
@@ -25,6 +26,7 @@ describe('meal recommendations', () => {
     assert.equal(shouldPreferMainMeals('make it spicy', true), true);
     assert.equal(shouldPreferMainMeals('show me desserts', true), false);
     assert.equal(shouldPreferMainMeals('find Bhel Puri', true), false);
+    assert.equal(shouldPreferMainMeals('find Peanut Chikki', true), false);
     assert.equal(hasFoodIntent('meals under 300'), true);
   });
 });

@@ -1,6 +1,6 @@
 import type { Diet } from './commerce';
 
-const nonMainDishPattern = /\b(?:bhel puri|sprouts chaat|medu vada|vada pav|gulab jamun|rasmalai|fruit custard|brownie|desserts?|sweets?|ice cream|cakes?|pastries?|kheer|kulfi|jalebi|laddu|ladoo|barfi|halwa|payasam|pudding|cookies?|samosas?|pakoras?|pakodas?|fritters?|fries|chips|nachos|popcorn|spring rolls?|cutlets?|kachoris?|snacks?|starters?|appetizers?)\b/i;
+const nonMainDishPattern = /\b(?:bhel puri|sprouts chaat|medu vada|vada pav|peanut chikki|chikki|gulab jamun|rasmalai|fruit custard|brownie|desserts?|sweets?|ice cream|cakes?|pastries?|kheer|kulfi|jalebi|laddu|ladoo|barfi|halwa|payasam|pudding|cookies?|samosas?|pakoras?|pakodas?|fritters?|fries|chips|nachos|popcorn|spring rolls?|cutlets?|kachoris?|snacks?|starters?|appetizers?)\b/i;
 
 export type AgentConstraints = {
   city?: string;

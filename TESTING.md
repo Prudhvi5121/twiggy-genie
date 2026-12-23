@@ -5,8 +5,8 @@
 | Check | Result |
 |---|---|
 | `npm run build` | Passed |
-| `npm test -- --watch=false --browsers=ChromeHeadless` | 2/2 passed |
-| `npm run test:agent` | 6/6 passed |
+| `npm test -- --watch=false --browsers=ChromeHeadless` | 4/4 passed |
+| `npm run test:agent` | 7/7 passed |
 | `npm run test:security` | Passed |
 | `npm run eval` | 40/40 passed |
 
@@ -25,6 +25,15 @@
 - Unknown ingredient restriction blocking: passed
 - MCP initialization: passed
 - MCP tools discovery: passed
+- Live Render MCP initialize/tools/list: passed
+- Live Render demo endpoint and normal demo credentials login: passed
+- Live Render CORS preflight for the Vercel origin: passed
+
+## Production persistence
+
+The live Render Blueprint currently uses SQLite under `/tmp`; it is ephemeral on the free tier.
+Data can be lost across restarts or redeploys. Durable production use requires a paid persistent
+disk or migration to managed PostgreSQL.
 
 ## Evaluation
 
@@ -36,7 +45,7 @@ The official evaluator recorded:
 - Allergen violations: 0
 - Budget violations: 0
 - Average tool calls: 3.45
-- Average latency: 332.15 ms
+- Average latency: depends on isolated API environment
 - Mode: deterministic fallback without an AI provider key
 
 ## MCP limitations
