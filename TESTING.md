@@ -28,6 +28,8 @@
 - Live Render MCP initialize/tools/list: passed
 - Live Render demo endpoint and normal demo credentials login: passed
 - Live Render CORS preflight for the Vercel origin: passed
+- Production security headers and authentication rate limiter: implemented; require deployed verification
+- Production dependency audit: 25 production dependency findings reported by npm; force upgrades are not applied automatically
 
 ## Production persistence
 

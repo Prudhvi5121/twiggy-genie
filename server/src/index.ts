@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import crypto from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -22,13 +23,35 @@ import {
 import { authenticate, hashPassword, signToken, verifyPassword, verifyToken, type AuthUser } from './auth';
 
 const app = express();
+if (process.env.NODE_ENV === 'production') {
+  if (!process.env.JWT_SECRET?.trim()) throw new Error('JWT_SECRET is required in production');
+  if (!process.env.DATABASE_URL?.trim()) throw new Error('DATABASE_URL is required in production');
+  if (!process.env.CORS_ORIGIN?.trim()) throw new Error('CORS_ORIGIN is required in production');
+}
 const allowedOrigins = (process.env.CORS_ORIGIN ||
   'https://twiggy-genie-iota.vercel.app,http://localhost:4200,http://127.0.0.1:4200')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: '1mb' }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many authentication attempts. Please try again later.' }
+});
+app.use(['/api/auth/login', '/api/auth/demo', '/api/auth/register'], authLimiter);
 
 function sendApiError(res: express.Response, error: unknown) {
   const status = error && typeof error === 'object' && 'status' in error && typeof error.status === 'number'

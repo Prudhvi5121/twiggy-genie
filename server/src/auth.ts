@@ -14,7 +14,10 @@ declare global {
 }
 
 export function jwtSecret() {
-  return process.env.JWT_SECRET || 'development-only-change-this-secret';
+  const configured = process.env.JWT_SECRET?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') throw new Error('JWT_SECRET is required in production');
+  return 'development-only-change-this-secret';
 }
 
 export function signToken(user: AuthUser) {

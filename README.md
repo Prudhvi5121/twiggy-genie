@@ -164,6 +164,13 @@ Verified on 23 December 2026:
 
 The fallback mode is active when no provider key is configured. The real OpenRouter-compatible tool-calling integration remains available through the documented environment variables.
 
+### Production environment
+
+Set `NODE_ENV=production`, `JWT_SECRET`, `DATABASE_URL`, and `CORS_ORIGIN` in the hosting
+environment. The API exits with a configuration error when required production variables are
+missing. Authentication endpoints are rate-limited, and API responses include basic security
+headers. `AI_API_KEY` is optional; without it, the deterministic fallback remains available.
+
 ## Screenshots
 
 - [Desktop Genie chat](public/screenshots/chat-desktop.png)
