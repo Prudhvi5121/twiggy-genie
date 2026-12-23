@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../shared/services/auth.service';
@@ -26,12 +26,16 @@ export class LoginComponent {
     private fb: FormBuilder,
     private auth: AuthService,
     private router: Router,
+    private route: ActivatedRoute,
     public theme: ThemeService
   ) {
     this.form = this.fb.group({
       identifier: [this.demoEmail, [Validators.required, Validators.email]],
       password: [this.demoPassword, [Validators.required, Validators.minLength(6)]]
     });
+    if (this.route.snapshot.queryParamMap.get('reason') === 'session-expired') {
+      this.error = 'Your saved session is no longer valid. Please sign in again.';
+    }
   }
 
   submit(): void {

@@ -50,6 +50,12 @@ export class AuthService {
     this.router.navigate(['/login']);
   }
 
+  invalidateSession(token: string): void {
+    if (this.token() !== token) return;
+    this.clearSession();
+    this.router.navigate(['/login'], { queryParams: { reason: 'session-expired' } });
+  }
+
   forgotPassword(email: string): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(apiUrl('/api/auth/forgot-password'), { email });
   }
