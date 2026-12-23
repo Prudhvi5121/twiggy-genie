@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { User } from '../models/user.model';
+import { apiUrl } from '../../core/api-url';
 
 const STORAGE_KEY = 'twiggy_user';
 const TOKEN_KEY = 'twiggy_token';
@@ -19,7 +20,7 @@ export class AuthService {
   isLoggedIn(): boolean { return !!this.token(); }
 
   login(email: string, password: string): Observable<{ token: string; user: User }> {
-    return this.http.post<{ token: string; user: User }>('/api/auth/login', { email, password }).pipe(
+    return this.http.post<{ token: string; user: User }>(apiUrl('/api/auth/login'), { email, password }).pipe(
       tap((result) => this.persistSession(result.user, result.token))
     );
   }
@@ -29,13 +30,13 @@ export class AuthService {
   }
 
   loginAsDemo(): Observable<{ token: string; user: User }> {
-    return this.http.post<{ token: string; user: User }>('/api/auth/demo', {}).pipe(
+    return this.http.post<{ token: string; user: User }>(apiUrl('/api/auth/demo'), {}).pipe(
       tap((result) => this.persistSession(result.user, result.token))
     );
   }
 
   register(name: string, email: string, password: string): Observable<{ token: string; user: User }> {
-    return this.http.post<{ token: string; user: User }>('/api/auth/register', { name, email, password }).pipe(
+    return this.http.post<{ token: string; user: User }>(apiUrl('/api/auth/register'), { name, email, password }).pipe(
       tap((result) => this.persistSession(result.user, result.token))
     );
   }
@@ -50,11 +51,11 @@ export class AuthService {
   }
 
   forgotPassword(email: string): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>('/api/auth/forgot-password', { email });
+    return this.http.post<{ message: string }>(apiUrl('/api/auth/forgot-password'), { email });
   }
 
   getProfile(): Observable<any> {
-    return this.http.get<any>('/api/profile');
+    return this.http.get<any>(apiUrl('/api/profile'));
   }
 
   updateProfile(profile: {
@@ -65,7 +66,7 @@ export class AuthService {
     budget?: number;
     address?: string;
   }): Observable<any> {
-    return this.http.patch<any>('/api/profile', profile);
+    return this.http.patch<any>(apiUrl('/api/profile'), profile);
   }
 
   private persistSession(user: User, token: string): void {

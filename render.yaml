@@ -11,6 +11,8 @@ services:
         value: file:/tmp/twiggy-genie.db
       - key: JWT_SECRET
         generateValue: true
+      - key: CORS_ORIGIN
+        value: https://twiggy-genie-iota.vercel.app
       - key: AI_PROVIDER
         value: openrouter
       - key: AI_MODEL

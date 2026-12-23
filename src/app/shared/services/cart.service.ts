@@ -2,6 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, switchMap, tap } from 'rxjs';
 import { CartItem } from '../models/food.model';
+import { apiUrl } from '../../core/api-url';
 
 @Injectable({ providedIn: 'root' })
 export class CartService {
@@ -22,8 +23,8 @@ export class CartService {
   constructor(private http: HttpClient) {}
 
   refreshCart(): Observable<any> {
-    return this.http.get<any>('/api/cart').pipe(
-      switchMap((cart) => this.http.get<any[]>('/api/menu').pipe(
+    return this.http.get<any>(apiUrl('/api/cart')).pipe(
+      switchMap((cart) => this.http.get<any[]>(apiUrl('/api/menu')).pipe(
         tap((menu) => {
           const menuById = new Map(menu.map((item: any) => [item.id, item]));
           this.itemsSignal.set(cart.items.map((item: any) => {
@@ -51,19 +52,19 @@ export class CartService {
   }
 
   addItem(dishId: string, quantity = 1): Observable<any> {
-    return this.http.post<any>('/api/cart/items', { dishId, quantity }).pipe(
+    return this.http.post<any>(apiUrl('/api/cart/items'), { dishId, quantity }).pipe(
       switchMap(() => this.refreshCart())
     );
   }
 
   updateQuantity(dishId: string, quantity: number): Observable<any> {
-    return this.http.patch<any>(`/api/cart/items/${dishId}`, { quantity }).pipe(
+    return this.http.patch<any>(apiUrl(`/api/cart/items/${dishId}`), { quantity }).pipe(
       switchMap(() => this.refreshCart())
     );
   }
 
   removeItem(dishId: string): Observable<any> {
-    return this.http.delete<any>(`/api/cart/items/${dishId}`).pipe(
+    return this.http.delete<any>(apiUrl(`/api/cart/items/${dishId}`)).pipe(
       switchMap(() => this.refreshCart())
     );
   }

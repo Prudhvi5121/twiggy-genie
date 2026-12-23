@@ -20,7 +20,12 @@ import {
 import { authenticate, hashPassword, signToken, verifyPassword, verifyToken, type AuthUser } from './auth';
 
 const app = express();
-app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') || true }));
+const allowedOrigins = (process.env.CORS_ORIGIN ||
+  'https://twiggy-genie-iota.vercel.app,http://localhost:4200,http://127.0.0.1:4200')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: '1mb' }));
 
 function sendApiError(res: express.Response, error: unknown) {

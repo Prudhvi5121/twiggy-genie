@@ -51,7 +51,7 @@ export class LoginComponent {
       catchError((error: HttpErrorResponse) => {
         this.error = error.status === 401
           ? 'Invalid email or password. Register a new Twiggy Genie account if you do not have one yet.'
-          : error.error?.error || 'Unable to sign in. Check that the backend is running on port 4000.';
+          : error.error?.error || 'Unable to connect to the Twiggy Genie service. Please try again.';
         this.loading = false;
         return of(null);
       })

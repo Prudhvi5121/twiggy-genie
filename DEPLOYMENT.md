@@ -30,9 +30,10 @@ To retain application data, use a paid Render service with an attached persisten
 PostgreSQL and create/deploy provider-specific migrations. The current checked-in migrations are
 SQLite migrations and must not be used against PostgreSQL.
 
-The Angular frontend currently calls relative `/api/*` paths. If hosted on a different domain from
-the API, configure a same-origin reverse proxy or add a production API base URL before deploying
-the frontend. Restrict `CORS_ORIGIN` to the frontend origin once that domain is known.
+The Angular production build calls `https://twiggy-genie-api-de8l.onrender.com` directly, while
+local development keeps using the `/api` proxy in `proxy.conf.json`. The Render Blueprint restricts
+CORS to `https://twiggy-genie-iota.vercel.app`; update `CORS_ORIGIN` if the production frontend
+domain changes.
 
 ## Backend environment variables
 
@@ -91,6 +92,7 @@ https://YOUR-BACKEND-DOMAIN/mcp
 - Framework: Angular
 - Root directory: `FoodPoint-main`
 - Build command: `npm run build`
-- Output directory: `dist/foodpoint/browser`
+- Output directory: `dist/twiggy-genie/browser`
 
-Configure an API reverse proxy or change the Angular API calls to use `environment.apiUrl`. The current source uses same-origin `/api` paths and is intentionally compatible with the local `proxy.conf.json`.
+The production API URL is set in `src/environments/environment.prod.ts`. Vercel deployments must
+build from the repository after that change is merged; no Vercel API proxy is required.

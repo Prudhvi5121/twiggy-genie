@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, switchMap, tap } from 'rxjs';
 import { Order, OrderStatus } from '../models/order.model';
 import { CartItem } from '../models/food.model';
+import { apiUrl } from '../../core/api-url';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
@@ -52,8 +53,8 @@ export class OrderService {
   }
 
   placeOrder(cartItems: CartItem[], paymentMethod: Order['paymentMethod']): Observable<Order> {
-    return this.http.post<{ confirmationId: string }>('/api/orders/preview', {}).pipe(
-      switchMap((preview) => this.http.post<any>('/api/orders/place', {
+    return this.http.post<{ confirmationId: string }>(apiUrl('/api/orders/preview'), {}).pipe(
+      switchMap((preview) => this.http.post<any>(apiUrl('/api/orders/place'), {
         confirmationId: preview.confirmationId,
         paymentMethod
       }).pipe(
@@ -63,7 +64,7 @@ export class OrderService {
   }
 
   getOrders(): Observable<Order[]> {
-    return this.http.get<Order[]>('/api/orders').pipe(
+    return this.http.get<Order[]>(apiUrl('/api/orders')).pipe(
       tap((orders) => this.ordersSignal.set(orders.map((order) => this.mapOrder(order))))
     );
   }
@@ -81,7 +82,7 @@ export class OrderService {
       Completed: 'DELIVERED',
       Rejected: 'CANCELLED'
     };
-    return this.http.patch<any>(`/api/orders/${orderId}/status`, { status: statusMap[status] }).pipe(
+    return this.http.patch<any>(apiUrl(`/api/orders/${orderId}/status`), { status: statusMap[status] }).pipe(
       tap((updatedOrder) => {
         const mapped = this.mapOrder(updatedOrder);
         const orders = this.ordersSignal().map((order) => (order.id === mapped.id ? mapped : order));
@@ -91,7 +92,7 @@ export class OrderService {
   }
 
   submitReview(orderId: string, rating: number, review: string): Observable<{ success: boolean }> {
-    return this.http.post<{ success: boolean }>('/api/reviews', { orderId, rating, review });
+    return this.http.post<{ success: boolean }>(apiUrl('/api/reviews'), { orderId, rating, review });
   }
 
   getByStudent(email: string) {

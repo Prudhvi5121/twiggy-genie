@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { MenuService } from '../../shared/services/menu.service';
 import { AuthService } from '../../shared/services/auth.service';
 import { CartService } from '../../shared/services/cart.service';
+import { apiUrl } from '../../core/api-url';
 import { FoodItem } from '../../shared/models/food.model';
 import { InrCurrencyPipe } from '../../shared/pipes/currency-inr.pipe';
 import { FoodImageComponent } from '../../shared/components/food-image/food-image.component';
@@ -92,7 +93,7 @@ export class HomeComponent {
     this.loading.set(true);
     this.conversationId ||= this.createId();
     localStorage.setItem(this.conversationStorageKey(), this.conversationId);
-    this.http.post<any>('/api/agent/chat', {
+    this.http.post<any>(apiUrl('/api/agent/chat'), {
       message: text,
       conversationId: this.conversationId,
       requestId: this.createId()
@@ -138,7 +139,7 @@ export class HomeComponent {
     const savedId = localStorage.getItem(this.conversationStorageKey());
     if (!savedId) return;
     this.conversationId = savedId;
-    this.http.get<any>(`/api/agent/conversations/${encodeURIComponent(savedId)}`).subscribe({
+    this.http.get<any>(apiUrl(`/api/agent/conversations/${encodeURIComponent(savedId)}`)).subscribe({
       next: (conversation) => {
         const latest = this.messages();
         const restored = conversation.messages.length
