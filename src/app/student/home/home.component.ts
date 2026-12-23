@@ -1,12 +1,10 @@
-import { Component, computed, signal, ViewChild, ElementRef } from '@angular/core';
+import { Component, signal, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import { MenuService } from '../../shared/services/menu.service';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../shared/services/auth.service';
 import { CartService } from '../../shared/services/cart.service';
 import { apiUrl } from '../../core/api-url';
-import { FoodItem } from '../../shared/models/food.model';
 import { InrCurrencyPipe } from '../../shared/pipes/currency-inr.pipe';
 import { FoodImageComponent } from '../../shared/components/food-image/food-image.component';
 
@@ -19,57 +17,34 @@ import { FoodImageComponent } from '../../shared/components/food-image/food-imag
 })
 export class HomeComponent {
   @ViewChild('messageList') messageList?: ElementRef<HTMLDivElement>;
-  menuItems = signal<FoodItem[]>([]);
-  search = signal('');
-  selectedCategory = signal('All');
   message = signal('');
   loading = signal(false);
+  cartLoading = signal(true);
   conversationId: string | null = null;
+  conversationError = signal('');
   cartError = signal('');
-  messages = signal<Array<{ role: 'assistant' | 'user'; text: string; trace?: any[] }>>([
+  private readonly welcomeMessage = 'Tell me a dish, budget, or diet. I’ll find options and can add your choice to the cart.';
+  messages = signal<Array<{ role: 'assistant' | 'user'; text: string; trace?: any[]; isError?: boolean }>>([
     {
       role: 'assistant',
-      text: 'Tell me what you feel like eating. I’ll search, check your dietary preferences and allergens, and prepare a safe cart.'
+      text: this.welcomeMessage
     }
   ]);
   suggestions = [
-    'Vegetarian food under ₹300',
-    'A spicy Jain lunch',
-    'Find something arriving in 30 minutes',
+    'Vegetarian meals under ₹300',
+    'A spicy Jain meal',
+    'Food ready in 30 minutes',
     'Show my cart'
   ];
   placeholderImage = 'assets/images/placeholder.png';
 
-  get categories(): string[] {
-    return ['All', ...this.menu.getCategories()];
-  }
-
-  featured = computed(() => this.menuItems().filter((item) => item.isSpecial));
-  recommended = computed(() => this.menuItems().slice(0, 4));
-  filteredMenu = computed(() => {
-    const query = this.search().toLowerCase();
-    return this.menuItems().filter((item) => {
-      const matchesQuery = item.name.toLowerCase().includes(query) || item.description.toLowerCase().includes(query);
-      const matchesCategory = this.selectedCategory() === 'All' || item.category === this.selectedCategory();
-      return matchesQuery && matchesCategory;
-    });
-  });
-
   constructor(
-    private menu: MenuService,
     public auth: AuthService,
     private http: HttpClient,
     public cart: CartService
   ) {
-    this.menu.getMenu().subscribe((items) => this.menuItems.set(items));
     this.restoreConversation();
-    this.cart.refreshCart().subscribe({
-      error: (error) => this.cartError.set(error.error?.error || 'Unable to load your live cart.')
-    });
-  }
-
-  filterByCategory(category: string): void {
-    this.selectedCategory.set(category);
+    this.refreshCart();
   }
 
   onImageError(event: Event): void {
@@ -91,6 +66,7 @@ export class HomeComponent {
     this.messages.update((messages) => [...messages, { role: 'user', text }]);
     this.message.set('');
     this.loading.set(true);
+    this.scrollToLatest();
     this.conversationId ||= this.createId();
     localStorage.setItem(this.conversationStorageKey(), this.conversationId);
     this.http.post<any>(apiUrl('/api/agent/chat'), {
@@ -107,15 +83,14 @@ export class HomeComponent {
           trace: result.trace
         }]);
         this.loading.set(false);
-        this.cart.refreshCart().subscribe({
-          error: (error) => this.cartError.set(error.error?.error || 'Chat completed, but the live cart could not be refreshed.')
-        });
+        this.refreshCart();
         this.scrollToLatest();
       },
       error: (error) => {
         this.messages.update((messages) => [...messages, {
           role: 'assistant',
-          text: error.error?.error || 'The Genie could not complete that request.'
+          text: this.getErrorMessage(error, 'I could not send that. Please try again.'),
+          isError: true
         }]);
         this.loading.set(false);
         this.scrollToLatest();
@@ -144,7 +119,7 @@ export class HomeComponent {
         const latest = this.messages();
         const restored = conversation.messages.length
           ? conversation.messages
-          : [{ role: 'assistant' as const, text: 'Tell me what you feel like eating. I’ll search, check your dietary preferences and allergens, and prepare a safe cart.' }];
+          : [{ role: 'assistant' as const, text: this.welcomeMessage }];
         this.messages.set(latest.length > 1 ? [...restored, ...latest.slice(1)] : restored);
         this.scrollToLatest();
       },
@@ -153,10 +128,29 @@ export class HomeComponent {
           localStorage.removeItem(this.conversationStorageKey());
           this.conversationId = null;
         } else {
-          this.cartError.set(error.error?.error || 'Unable to restore the previous conversation.');
+          this.conversationError.set(
+            this.getErrorMessage(error, 'Unable to restore the previous conversation.')
+          );
         }
       }
     });
+  }
+
+  private refreshCart(): void {
+    this.cartLoading.set(true);
+    this.cartError.set('');
+    this.cart.refreshCart().subscribe({
+      next: () => this.cartLoading.set(false),
+      error: (error) => {
+        this.cartLoading.set(false);
+        this.cartError.set(this.getErrorMessage(error, 'Could not load your cart. Please try again.'));
+      }
+    });
+  }
+
+  private getErrorMessage(error: HttpErrorResponse, fallback: string): string {
+    const message = error.error?.error;
+    return typeof message === 'string' && message.trim() ? message : fallback;
   }
 
   private scrollToLatest(): void {
@@ -175,20 +169,20 @@ export class HomeComponent {
         }]);
       },
       error: (error) => {
-        this.cartError.set(error.error?.error || 'Unable to add that dish.');
+        this.cartError.set(this.getErrorMessage(error, 'Unable to add that dish.'));
       }
     });
   }
 
   changeQuantity(dishId: string, quantity: number): void {
     this.cart.updateQuantity(dishId, quantity).subscribe({
-      error: (error) => this.cartError.set(error.error?.error || 'Unable to update the cart quantity.')
+      error: (error) => this.cartError.set(this.getErrorMessage(error, 'Unable to update the cart quantity.'))
     });
   }
 
   removeDish(dishId: string): void {
     this.cart.removeItem(dishId).subscribe({
-      error: (error) => this.cartError.set(error.error?.error || 'Unable to remove that dish.')
+      error: (error) => this.cartError.set(this.getErrorMessage(error, 'Unable to remove that dish.'))
     });
   }
 
