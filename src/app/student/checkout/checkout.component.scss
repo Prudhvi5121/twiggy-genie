@@ -123,3 +123,30 @@ button.btn-primary:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+:host-context([data-theme='dark']) {
+  background: #0b0e14;
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) .payment-card,
+:host-context([data-theme='dark']) .summary-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #151a24;
+  color: #f3f4f6;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+}
+
+:host-context([data-theme='dark']) .summary-card p {
+  color: #b8bfcc;
+}
+
+:host-context([data-theme='dark']) .summary-row {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+:host-context([data-theme='dark']) .payment-card select {
+  border-color: #3a4352;
+  background: #10141d;
+  color: #f3f4f6;
+}

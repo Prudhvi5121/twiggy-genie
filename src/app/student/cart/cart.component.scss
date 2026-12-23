@@ -205,3 +205,30 @@ button.remove {
     padding: 1.25rem;
   }
 }
+
+:host-context([data-theme='dark']) {
+  background: #0b0e14;
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) .cart-item,
+:host-context([data-theme='dark']) .summary-card,
+:host-context([data-theme='dark']) .empty-state {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #151a24;
+  color: #f3f4f6;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+}
+
+:host-context([data-theme='dark']) .cart-item p,
+:host-context([data-theme='dark']) .empty-state p {
+  color: #b8bfcc;
+}
+
+:host-context([data-theme='dark']) .summary-row {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+:host-context([data-theme='dark']) .item-actions button {
+  color: #f3f4f6;
+}

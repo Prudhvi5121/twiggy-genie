@@ -230,3 +230,36 @@ button.btn-primary {
   color: #ffffff;
   background: linear-gradient(135deg, #ff7a00, #ff4e6d);
 }
+
+:host-context([data-theme='dark']) {
+  background: #0b0e14;
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) .order-card,
+:host-context([data-theme='dark']) .empty-state,
+:host-context([data-theme='dark']) .order-qr-block,
+:host-context([data-theme='dark']) .feedback-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #151a24;
+  color: #f3f4f6;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+}
+
+:host-context([data-theme='dark']) .order-meta,
+:host-context([data-theme='dark']) .order-qr-text span,
+:host-context([data-theme='dark']) .empty-state p {
+  color: #b8bfcc;
+}
+
+:host-context([data-theme='dark']) .order-items span {
+  background: rgba(255, 138, 61, 0.16);
+  color: #ffc08f;
+}
+
+:host-context([data-theme='dark']) .star,
+:host-context([data-theme='dark']) .feedback-card textarea {
+  border-color: #3a4352;
+  background: #10141d;
+  color: #f3f4f6;
+}

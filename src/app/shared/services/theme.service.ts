@@ -2,9 +2,7 @@ import { Injectable, signal, WritableSignal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  private _theme: WritableSignal<'light' | 'dark'> = signal<'light' | 'dark'>(
-    (typeof window !== 'undefined' && (window.localStorage.getItem('theme') as 'light' | 'dark' | null)) || this.getSystemTheme()
-  );
+  private _theme: WritableSignal<'light' | 'dark'> = signal(this.getInitialTheme());
 
   constructor() {
     this.applyTheme(this._theme());
@@ -24,6 +22,18 @@ export class ThemeService {
     this.applyTheme(next);
   }
 
+  private getInitialTheme(): 'light' | 'dark' {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = window.localStorage.getItem('theme');
+        if (stored === 'light' || stored === 'dark') return stored;
+      } catch {
+        // Continue with the system preference when storage is unavailable.
+      }
+    }
+    return this.getSystemTheme();
+  }
+
   private applyTheme(theme: 'light' | 'dark') {
     if (typeof document !== 'undefined') {
       document.documentElement.dataset['theme'] = theme;
@@ -32,7 +42,9 @@ export class ThemeService {
 
     try {
       window.localStorage.setItem('theme', theme);
-    } catch {}
+    } catch {
+      // The active theme still applies for this session without persistent storage.
+    }
   }
 
   private getSystemTheme(): 'light' | 'dark' {

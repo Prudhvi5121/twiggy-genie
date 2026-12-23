@@ -69,6 +69,28 @@
 .profile-message { color: #21845a; }
 .profile-error { color: #b83a30; }
 
+:host-context([data-theme='dark']) .profile-panel {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #151a24;
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) .profile-form label {
+  color: #d7dce5;
+}
+
+:host-context([data-theme='dark']) .profile-form input,
+:host-context([data-theme='dark']) .profile-form select {
+  border-color: #3a4352;
+  background: #10141d;
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) .profile-form input:disabled {
+  background: #1b2230;
+  color: #aab3c2;
+}
+
 @media (max-width: 600px) {
   .profile-shell { padding: 1rem; }
   .profile-panel { padding: 1.25rem; }

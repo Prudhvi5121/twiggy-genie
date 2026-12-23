@@ -1033,3 +1033,75 @@ app-menu .cart-count {
   font-size: 0.78rem;
   font-weight: 850;
 }
+
+html[data-theme='light'] app-menu {
+  background: #f7efe5 !important;
+  color: #24211e !important;
+}
+
+html[data-theme='light'] app-menu :is(.hero-panel, .popular-card, .food-card, .search-input, .menu-filters select, .category-chips button, .empty-state, .live-cart-peek) {
+  border-color: #e7ddd1;
+  background: #fffdfa;
+  color: #302b25;
+}
+
+html[data-theme='light'] app-menu :is(.hero-panel-copy h2, .section-heading h2, .popular-card-title h3, .food-title-row h3, .price-block strong, .muted strong, .empty-state h3, .live-cart-peek strong) {
+  color: #28231e;
+}
+
+html[data-theme='light'] app-menu :is(.food-subtitle, .description, .search-caption, .menu-filters label, .muted, .price-block span) {
+  color: #6d6258;
+}
+
+html[data-theme='light'] app-menu :is(.search-input input, .menu-filters select) {
+  color: #28231e;
+}
+
+html[data-theme='light'] app-menu .food-footer {
+  border-color: #eee5dc;
+}
+
+html[data-theme='light'] app-menu .category-chips button {
+  color: #554c42;
+}
+
+html[data-theme='light'] app-menu .live-cart-peek {
+  box-shadow: 0 14px 38px rgba(67, 45, 28, 0.12);
+}
+
+html[data-theme='light'] app-menu .menu-header {
+  border-color: #e7ddd1;
+  background: rgba(253, 248, 241, 0.96);
+}
+
+html[data-theme='light'] app-menu :is(.brand-logo, .footer-brand) {
+  color: #28231e;
+}
+
+html[data-theme='light'] app-menu .header-note {
+  color: #6d6258;
+}
+
+html[data-theme='light'] app-menu .cart-button {
+  border-color: #e7ddd1;
+  background: #fffdfa;
+  color: #302b25;
+}
+
+html[data-theme='light'] app-menu .hero-banner {
+  border-color: #e7ddd1;
+  background: radial-gradient(ellipse at 90% 8%, rgba(255, 138, 61, 0.12), transparent 38%), #fffdfa;
+  box-shadow: 0 24px 60px rgba(67, 45, 28, 0.1);
+}
+
+html[data-theme='light'] app-menu :is(.hero-banner h1, .hero-stats strong) {
+  color: #28231e;
+}
+
+html[data-theme='light'] app-menu :is(.hero-description, .hero-assurance, .hero-stats span) {
+  color: #6d6258;
+}
+
+html[data-theme='light'] app-menu .hero-stats {
+  border-color: #eee5dc;
+}

@@ -246,3 +246,31 @@ button.primary:hover {
   font-weight: 700;
   text-decoration: none;
 }
+
+:host-context([data-theme='dark']) {
+  background: linear-gradient(135deg, #080b12, #111827);
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) .auth-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #151a24;
+}
+
+:host-context([data-theme='dark']) .auth-copy h1,
+:host-context([data-theme='dark']) label {
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) .auth-copy p,
+:host-context([data-theme='dark']) .checkbox-row,
+:host-context([data-theme='dark']) .switch-text {
+  color: #b8bfcc;
+}
+
+:host-context([data-theme='dark']) .social-btn,
+:host-context([data-theme='dark']) input {
+  border-color: #3a4352;
+  background: #10141d;
+  color: #f3f4f6;
+}

@@ -291,3 +291,38 @@ h1 {
     width: 100%;
   }
 }
+
+:host-context([data-theme='dark']) {
+  background:
+    radial-gradient(circle at top left, rgba(255, 120, 45, 0.12), transparent 24%),
+    linear-gradient(120deg, #080b12, #111827);
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) h1,
+:host-context([data-theme='dark']) .hero-card h2,
+:host-context([data-theme='dark']) .section-heading h3,
+:host-context([data-theme='dark']) .browse-card h4,
+:host-context([data-theme='dark']) .trust-pill strong {
+  color: #f3f4f6;
+}
+
+:host-context([data-theme='dark']) .hero-copy p,
+:host-context([data-theme='dark']) .hero-card p,
+:host-context([data-theme='dark']) .browse-card p,
+:host-context([data-theme='dark']) .trust-pill span {
+  color: #c1c6d0;
+}
+
+:host-context([data-theme='dark']) .hero-card,
+:host-context([data-theme='dark']) .browse-card,
+:host-context([data-theme='dark']) .trust-pill {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #151a24;
+}
+
+:host-context([data-theme='dark']) .btn-secondary {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #151a24;
+  color: #f3f4f6;
+}

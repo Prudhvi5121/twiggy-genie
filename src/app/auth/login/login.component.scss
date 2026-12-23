@@ -450,3 +450,70 @@ input:focus {
     padding: 1.4rem;
   }
 }
+
+:host-context([data-theme='light']) {
+  background: linear-gradient(135deg, #f7efe5, #fffdfa 58%, #f5e8d9);
+  color: #24211e;
+}
+
+:host-context([data-theme='light']) .login-card {
+  border-color: #eadbca;
+  background: #fffdfa;
+  box-shadow: 0 24px 80px rgba(67, 45, 28, 0.12);
+}
+
+:host-context([data-theme='light']) .brand-panel {
+  border-color: #eee5dc;
+  background: #fffdfa;
+}
+
+:host-context([data-theme='light']) .brand-panel h2,
+:host-context([data-theme='light']) .visual-panel h1 {
+  color: #24211e;
+}
+
+:host-context([data-theme='light']) .brand-panel p,
+:host-context([data-theme='light']) .visual-panel p {
+  color: #65584b;
+}
+
+:host-context([data-theme='light']) .visual-panel {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 191, 107, 0.28), transparent 24%),
+    linear-gradient(135deg, #fff1df, #f8e4cf);
+}
+
+:host-context([data-theme='light']) .visual-badge {
+  background: rgba(255, 138, 0, 0.12);
+  color: #9c4a0b;
+}
+
+:host-context([data-theme='light']) .form-panel,
+:host-context([data-theme='light']) .form-panel .label,
+:host-context([data-theme='light']) .form-panel .bottom {
+  color: #38312a;
+}
+
+:host-context([data-theme='light']) .card-theme-toggle {
+  border-color: #e7ddd1;
+  background: #f8f2eb;
+  color: #38312a;
+}
+
+:host-context([data-theme='light']) .input-wrap input {
+  border-color: #ded3c7;
+  background: #fff;
+  color: #24211e;
+}
+
+:host-context([data-theme='light']) .input-wrap input::placeholder {
+  color: #82766a;
+}
+
+:host-context([data-theme='light']) .btn-demo {
+  color: #9c4a0b;
+}
+
+:host-context([data-theme='light']) .trust-line {
+  color: #766b60;
+}
