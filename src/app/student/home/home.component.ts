@@ -1,4 +1,4 @@
-import { Component, signal, ViewChild, ElementRef } from '@angular/core';
+import { Component, signal, computed, ViewChild, ElementRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -7,6 +7,40 @@ import { CartService } from '../../shared/services/cart.service';
 import { apiUrl } from '../../core/api-url';
 import { InrCurrencyPipe } from '../../shared/pipes/currency-inr.pipe';
 import { FoodImageComponent } from '../../shared/components/food-image/food-image.component';
+
+interface FoodRecommendation {
+  id: string;
+  name: string;
+  price: number;
+  rating: number;
+  etaMinutes: number;
+  restaurant: {
+    id: string;
+    name: string;
+    rating: number;
+    deliveryEtaMinutes: number;
+  };
+}
+
+interface ChatMessage {
+  role: 'assistant' | 'user';
+  text: string;
+  dishes?: FoodRecommendation[];
+  safetyWarnings?: string[];
+  isError?: boolean;
+}
+
+interface ChatResponse {
+  conversationId: string;
+  message: string;
+  dishes?: FoodRecommendation[];
+  safetyWarnings?: string[];
+}
+
+const foodSafetyWarnings = [
+  'Allergen data covers listed items only; ingredients and cross-contamination are not documented.',
+  'Jain status is based on the explicit dataset flag, not ingredient verification.'
+];
 
 @Component({
   selector: 'app-home',
@@ -17,14 +51,19 @@ import { FoodImageComponent } from '../../shared/components/food-image/food-imag
 })
 export class HomeComponent {
   @ViewChild('messageList') messageList?: ElementRef<HTMLDivElement>;
+  @ViewChild('cartToggle') cartToggle?: ElementRef<HTMLButtonElement>;
   message = signal('');
   loading = signal(false);
   cartLoading = signal(true);
+  addingDishId = signal<string | null>(null);
+  smallScreen = signal(false);
+  cartOpen = signal(false);
   conversationId: string | null = null;
   conversationError = signal('');
   cartError = signal('');
+  hasStartedChat = computed(() => this.messages().some((message) => message.role === 'user'));
   private readonly welcomeMessage = 'Tell me a dish, budget, or diet. I’ll find options and can add your choice to the cart.';
-  messages = signal<Array<{ role: 'assistant' | 'user'; text: string; trace?: any[]; isError?: boolean }>>([
+  messages = signal<ChatMessage[]>([
     {
       role: 'assistant',
       text: this.welcomeMessage
@@ -36,23 +75,41 @@ export class HomeComponent {
     'Food ready in 30 minutes',
     'Show my cart'
   ];
-  placeholderImage = 'assets/images/placeholder.png';
 
   constructor(
     public auth: AuthService,
     private http: HttpClient,
     public cart: CartService
   ) {
+    this.updateCartDrawerBreakpoint();
     this.restoreConversation();
     this.refreshCart();
   }
 
-  onImageError(event: Event): void {
-    const img = event.target as HTMLImageElement;
-    if (img && img.src !== this.placeholderImage) {
-      img.src = this.placeholderImage;
-      img.onerror = null;
-    }
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.updateCartDrawerBreakpoint();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.smallScreen() && this.cartOpen()) this.closeCart();
+  }
+
+  private updateCartDrawerBreakpoint(): void {
+    const isSmallScreen = typeof window !== 'undefined' &&
+      window.matchMedia('(max-width: 1052px)').matches;
+    this.smallScreen.set(isSmallScreen);
+    if (!isSmallScreen) this.cartOpen.set(false);
+  }
+
+  toggleCart(): void {
+    this.cartOpen.update((open) => !open);
+  }
+
+  closeCart(): void {
+    this.cartOpen.set(false);
+    this.cartToggle?.nativeElement.focus();
   }
 
   useSuggestion(prompt: string): void {
@@ -69,7 +126,7 @@ export class HomeComponent {
     this.scrollToLatest();
     this.conversationId ||= this.createId();
     localStorage.setItem(this.conversationStorageKey(), this.conversationId);
-    this.http.post<any>(apiUrl('/api/agent/chat'), {
+    this.http.post<ChatResponse>(apiUrl('/api/agent/chat'), {
       message: text,
       conversationId: this.conversationId,
       requestId: this.createId()
@@ -77,10 +134,18 @@ export class HomeComponent {
       next: (result) => {
         this.conversationId = result.conversationId;
         localStorage.setItem(this.conversationStorageKey(), result.conversationId);
+        const hasFoodResults = Boolean(result.dishes?.length);
         this.messages.update((messages) => [...messages, {
           role: 'assistant',
           text: result.message,
-          trace: result.trace
+          ...(hasFoodResults
+            ? {
+              dishes: result.dishes,
+              safetyWarnings: result.safetyWarnings?.length
+                ? result.safetyWarnings
+                : foodSafetyWarnings
+            }
+            : {})
         }]);
         this.loading.set(false);
         this.refreshCart();
@@ -114,11 +179,20 @@ export class HomeComponent {
     const savedId = localStorage.getItem(this.conversationStorageKey());
     if (!savedId) return;
     this.conversationId = savedId;
-    this.http.get<any>(apiUrl(`/api/agent/conversations/${encodeURIComponent(savedId)}`)).subscribe({
+    this.http.get<{ messages: ChatMessage[] }>(
+      apiUrl(`/api/agent/conversations/${encodeURIComponent(savedId)}`)
+    ).subscribe({
       next: (conversation) => {
         const latest = this.messages();
         const restored = conversation.messages.length
-          ? conversation.messages
+          ? conversation.messages.map((savedMessage) => savedMessage.dishes?.length
+            ? {
+              ...savedMessage,
+              safetyWarnings: savedMessage.safetyWarnings?.length
+                ? savedMessage.safetyWarnings
+                : foodSafetyWarnings
+            }
+            : savedMessage)
           : [{ role: 'assistant' as const, text: this.welcomeMessage }];
         this.messages.set(latest.length > 1 ? [...restored, ...latest.slice(1)] : restored);
         this.scrollToLatest();
@@ -160,16 +234,20 @@ export class HomeComponent {
     });
   }
 
-  addDish(dishId: string): void {
+  addDish(dishId: string, dishName: string): void {
+    if (this.addingDishId()) return;
+    this.addingDishId.set(dishId);
     this.cart.addItem(dishId).subscribe({
       next: () => {
         this.messages.update((messages) => [...messages, {
           role: 'assistant',
-          text: `${dishId} was added to your cart.`
+          text: `${dishName} was added to your cart.`
         }]);
+        this.addingDishId.set(null);
       },
       error: (error) => {
         this.cartError.set(this.getErrorMessage(error, 'Unable to add that dish.'));
+        this.addingDishId.set(null);
       }
     });
   }

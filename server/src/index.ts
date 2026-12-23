@@ -14,7 +14,9 @@ import {
 import type { Diet } from './commerce';
 import {
   buildSystemPrompt, emptyAgentState, extractConstraints, inferDishQuery, mergeRestrictions,
-  openRouterTools, parseAgentState, resolveDishReference, runToolCallingAgent,
+  hasFoodIntent, openRouterTools, parseAgentState, prioritizeMainMeals, resolveDishReference,
+  runToolCallingAgent,
+  shouldPreferMainMeals,
   strictestDiet, type AgentState, type ProviderMessage, type ToolTrace
 } from './agent';
 import { authenticate, hashPassword, signToken, verifyPassword, verifyToken, type AuthUser } from './auth';
@@ -466,8 +468,20 @@ app.get('/api/agent/conversations/:conversationId', async (req, res) => {
   res.json({
     conversationId: conversation.id,
     messages: conversation.messages.map((item) => {
-      const saved = JSON.parse(item.toolTrace || '{}') as { publicTrace?: ToolTrace[] };
-      return { role: item.role, text: item.content, trace: saved.publicTrace || [] };
+      const saved = JSON.parse(item.toolTrace || '{}') as {
+        publicTrace?: ToolTrace[];
+        payload?: {
+          dishes?: Array<Record<string, unknown>>;
+          safetyWarnings?: string[];
+        };
+      };
+      return {
+        role: item.role,
+        text: item.content,
+        dishes: saved.payload?.dishes || [],
+        safetyWarnings: saved.payload?.safetyWarnings || [],
+        trace: saved.publicTrace || []
+      };
     })
   });
 });
@@ -479,6 +493,11 @@ function isExplicitOrderConfirmation(message: string) {
 function effectivePriceLimit(profileBudget: number, requested?: number, remembered?: number) {
   return Math.min(profileBudget || Number.MAX_SAFE_INTEGER, requested ?? Number.MAX_SAFE_INTEGER, remembered ?? Number.MAX_SAFE_INTEGER);
 }
+
+const recommendationSafetyWarnings = [
+  'Allergen data covers listed items only; ingredients and cross-contamination are not documented.',
+  'Jain status is based on the explicit dataset tag, not ingredient verification.'
+];
 
 function createAgentToolExecutor(options: {
   userId: string;
@@ -782,8 +801,7 @@ async function deterministicAgentReply(options: {
   }
 
   const cuisine = inferCuisine(text, state.constraints.cuisine);
-  const hasFoodIntent = /\b(find|search|recommend|order|want|like|food|dish|lunch|dinner|breakfast|spicy|mild|crispy|healthy|filling|light|vegetarian|jain|veg|chicken|paneer|dosa|biryani|prawn|dessert|chinese|seafood|cuisine)\b/.test(text);
-  if (!hasFoodIntent && !cuisine) {
+  if (!hasFoodIntent(message) && !cuisine) {
     return {
       message: 'What cuisine or dish are you in the mood for? You can also share a budget, delivery-time limit, or dietary restriction.',
       trace, providerMessages: [] as ProviderMessage[]
@@ -838,10 +856,10 @@ async function deterministicAgentReply(options: {
       candidates.push({ ...dish, etaMinutes, restaurant: { ...restaurant, deliveryEtaMinutes: etaMinutes } });
     }
   }
-  const ranked = candidates.sort((a, b) => {
+  const ranked = prioritizeMainMeals(candidates.sort((a, b) => {
     const spicePreference = state.constraints.preferences.includes('spicy') ? (b.spiceLevel - a.spiceLevel) : 0;
     return spicePreference || b.rating - a.rating;
-  }).slice(0, 5);
+  }), message, (dish) => dish.name, state.mainMealOnly).slice(0, 5);
   if (!ranked.length) {
     return {
       message: `No menu items matched the active dietary, allergen, budget, cuisine, and delivery constraints. ${allergens.length ? 'The dataset only includes listed allergen information; ingredient and cross-contamination details are unavailable.' : ''}`,
@@ -961,7 +979,8 @@ app.post('/api/agent/chat', async (req, res) => {
   const previousConfirmationId = previousState.pendingConfirmationId;
   const state: AgentState = {
     ...previousState,
-    constraints: extractConstraints(parsed.data.message, previousState.constraints)
+    constraints: extractConstraints(parsed.data.message, previousState.constraints),
+    mainMealOnly: shouldPreferMainMeals(parsed.data.message, previousState.mainMealOnly)
   };
   const recentMessages = await prisma.conversationMessage.findMany({
     where: { conversationId: conversation.id, id: { notIn: [turn.userMessage.id, turn.assistantMessage.id] } },
@@ -973,6 +992,60 @@ app.post('/api/agent/chat', async (req, res) => {
   const executeTool = createAgentToolExecutor({
     userId, profile, state, message: parsed.data.message, previousConfirmationId
   });
+  type RestaurantOffer = {
+    id: string;
+    name: string;
+    rating: number;
+    travelMinutes: number;
+    deliveryEtaMinutes: number;
+  };
+  const restaurantsById = new Map<string, RestaurantOffer>();
+  const collectedDishes = new Map<string, Record<string, unknown>>();
+  const executeToolWithResults = async (name: string, input: unknown): Promise<unknown> => {
+    const toolResult = await executeTool(name, input);
+    if (name === 'search_restaurants' && typeof toolResult === 'object' && toolResult !== null &&
+        'restaurants' in toolResult && Array.isArray(toolResult.restaurants)) {
+      for (const restaurant of toolResult.restaurants) {
+        if (typeof restaurant === 'object' && restaurant !== null &&
+            'id' in restaurant && typeof restaurant.id === 'string' &&
+            'name' in restaurant && typeof restaurant.name === 'string' &&
+            'rating' in restaurant && typeof restaurant.rating === 'number' &&
+            'travelMinutes' in restaurant && typeof restaurant.travelMinutes === 'number' &&
+            'deliveryEtaMinutes' in restaurant && typeof restaurant.deliveryEtaMinutes === 'number') {
+          restaurantsById.set(restaurant.id, {
+            id: restaurant.id,
+            name: restaurant.name,
+            rating: restaurant.rating,
+            travelMinutes: restaurant.travelMinutes,
+            deliveryEtaMinutes: restaurant.deliveryEtaMinutes
+          });
+        }
+      }
+    }
+    if (name === 'get_menu' && typeof toolResult === 'object' && toolResult !== null &&
+        'restaurant' in toolResult && typeof toolResult.restaurant === 'object' &&
+        toolResult.restaurant !== null && 'id' in toolResult.restaurant &&
+        typeof toolResult.restaurant.id === 'string' && 'dishes' in toolResult &&
+        Array.isArray(toolResult.dishes)) {
+      const restaurant = restaurantsById.get(toolResult.restaurant.id);
+      if (restaurant) {
+        for (const dish of toolResult.dishes) {
+          if (typeof dish !== 'object' || dish === null || !('id' in dish) ||
+              typeof dish.id !== 'string' || !('name' in dish) || typeof dish.name !== 'string' ||
+              !('price' in dish) || typeof dish.price !== 'number' ||
+              !('rating' in dish) || typeof dish.rating !== 'number' ||
+              !('prepMinutes' in dish) || typeof dish.prepMinutes !== 'number') continue;
+          const etaMinutes = dish.prepMinutes + restaurant.travelMinutes;
+          collectedDishes.set(dish.id, {
+            ...dish,
+            etaMinutes,
+            restaurant: { ...restaurant, deliveryEtaMinutes: etaMinutes }
+          });
+        }
+      }
+    }
+    return toolResult;
+  };
 
   let result: {
     message: string;
@@ -990,12 +1063,12 @@ app.post('/api/agent/chat', async (req, res) => {
         systemPrompt: buildSystemPrompt(profile, state.constraints),
         history: [...history, { role: 'user', content: parsed.data.message }],
         tools: openRouterTools(),
-        executeTool
+        executeTool: executeToolWithResults
       });
       result = { ...provider, trace: provider.trace };
     } else {
       result = await deterministicAgentReply({
-        message: parsed.data.message, userId, profile, state, executeTool, previousConfirmationId
+        message: parsed.data.message, userId, profile, state, executeTool: executeToolWithResults, previousConfirmationId
       });
     }
   } catch (error) {
@@ -1006,8 +1079,43 @@ app.post('/api/agent/chat', async (req, res) => {
     };
   }
 
-  const { providerMessages, trace, message, ...payload } = result;
+  const { providerMessages, trace, message: originalMessage, ...payload } = result;
   const publicPayload = { ...payload };
+  const toolDishes = [...collectedDishes.values()];
+  const resultDishes = Array.isArray(publicPayload.dishes) ? publicPayload.dishes : [];
+  const dishes = prioritizeMainMeals(
+    resultDishes.length ? resultDishes : toolDishes,
+    parsed.data.message,
+    (dish) => String(dish.name),
+    state.mainMealOnly
+  ).slice(0, 5);
+  const isMealRequest = state.mainMealOnly;
+  if (dishes.length) {
+    publicPayload.dishes = dishes;
+    publicPayload.safetyWarnings = recommendationSafetyWarnings;
+    state.lastRecommendations = dishes.map((dish) => ({
+      id: String(dish.id),
+      name: String(dish.name),
+      restaurantId: typeof dish.restaurant === 'object' && dish.restaurant !== null && 'id' in dish.restaurant
+        ? String(dish.restaurant.id)
+        : undefined
+    }));
+  } else if (isMealRequest) {
+    delete publicPayload.dishes;
+  }
+  let message = originalMessage;
+  if (dishes.length) {
+    if (/above ₹2,?000|total exceeds/i.test(originalMessage)) {
+      message = originalMessage;
+    } else {
+      const intro = /could not find that exact dish/i.test(originalMessage)
+        ? 'I could not find that exact dish. Here are matching alternatives.'
+        : 'Here are matching options.';
+      message = `${intro} I will not place an order until you review a preview and explicitly confirm.`;
+    }
+  } else if (isMealRequest && (resultDishes.length || toolDishes.length)) {
+    message = 'I could not find a matching main meal within your active restrictions.';
+  }
   const statusCode = failureStatus || 200;
   await prisma.$transaction([
     prisma.conversation.update({

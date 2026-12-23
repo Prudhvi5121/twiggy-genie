@@ -1,5 +1,7 @@
 import type { Diet } from './commerce';
 
+const nonMainDishPattern = /\b(?:bhel puri|sprouts chaat|medu vada|vada pav|gulab jamun|rasmalai|fruit custard|brownie|desserts?|sweets?|ice cream|cakes?|pastries?|kheer|kulfi|jalebi|laddu|ladoo|barfi|halwa|payasam|pudding|cookies?|samosas?|pakoras?|pakodas?|fritters?|fries|chips|nachos|popcorn|spring rolls?|cutlets?|kachoris?|snacks?|starters?|appetizers?)\b/i;
+
 export type AgentConstraints = {
   city?: string;
   cuisine?: string;
@@ -14,6 +16,7 @@ export type AgentConstraints = {
 export type AgentState = {
   constraints: AgentConstraints;
   lastRecommendations: Array<{ id: string; name: string; restaurantId?: string }>;
+  mainMealOnly: boolean;
   pendingConfirmationId?: string;
 };
 
@@ -35,6 +38,22 @@ export type ToolTrace = {
   error?: string;
 };
 
+export function prioritizeMainMeals<T>(
+  dishes: T[],
+  query: string,
+  getName: (dish: T) => string,
+  keepMealIntent = false
+): T[] {
+  if (!keepMealIntent && !/\bmeals?\b/i.test(query)) return dishes;
+  return dishes.filter((dish) => !nonMainDishPattern.test(getName(dish)));
+}
+
+export function shouldPreferMainMeals(query: string, previousPreference: boolean): boolean {
+  if (/\bmeals?\b/i.test(query)) return true;
+  if (nonMainDishPattern.test(query)) return false;
+  return previousPreference;
+}
+
 function canonicalize(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalize).join(',')}]`;
   if (value && typeof value === 'object') {
@@ -53,7 +72,8 @@ const preferenceWords = ['spicy', 'mild', 'crispy', 'healthy', 'filling', 'light
 export function emptyAgentState(): AgentState {
   return {
     constraints: { excludedAllergens: [], excludedIngredients: [], preferences: [] },
-    lastRecommendations: []
+    lastRecommendations: [],
+    mainMealOnly: false
   };
 }
 
@@ -76,6 +96,7 @@ export function parseAgentState(value: string): AgentState {
         ? parsed.lastRecommendations.filter((item): item is { id: string; name: string; restaurantId?: string } =>
           !!item && typeof item.id === 'string' && typeof item.name === 'string')
         : [],
+      mainMealOnly: parsed.mainMealOnly === true,
       pendingConfirmationId: typeof parsed.pendingConfirmationId === 'string' ? parsed.pendingConfirmationId : undefined
     };
   } catch {
@@ -145,6 +166,10 @@ export function extractConstraints(message: string, previous: AgentConstraints):
     if (text.includes(preference) && !next.preferences.includes(preference)) next.preferences.push(preference);
   }
   return next;
+}
+
+export function hasFoodIntent(message: string): boolean {
+  return /\b(find|search|recommend|order|want|like|food|dish|meals?|snacks?|lunch|dinner|breakfast|spicy|mild|crispy|healthy|filling|light|vegetarian|jain|veg|chicken|paneer|dosa|biryani|prawn|dessert|chinese|seafood|cuisine)\b/i.test(message);
 }
 
 export function resolveDishReference(message: string, dishes: AgentState['lastRecommendations']): string | undefined {

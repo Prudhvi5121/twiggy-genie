@@ -214,7 +214,7 @@ async function main() {
     })
   });
   assert.equal(ingredientRequest.response.ok, true);
-  assert.match(ingredientRequest.body.message, /not documented/i);
+  assert.match(ingredientRequest.body.safetyWarnings.join(' '), /not documented/i);
   const restrictedAdd = await request('/api/agent/chat', {
     method: 'POST',
     headers: ingredientHeaders,

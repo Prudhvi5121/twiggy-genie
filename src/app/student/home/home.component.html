@@ -1,11 +1,22 @@
 <main class="genie-layout">
-  <section class="conversation" aria-labelledby="student-home-title">
+  <section class="conversation" [class.has-started]="hasStartedChat()" aria-labelledby="student-home-title">
     <header class="conversation-header">
       <div>
         <p class="overline">TWIGGY GENIE</p>
         <h1 id="student-home-title">What would you like to eat?</h1>
         <p class="page-intro">Tell Genie a dish, budget, or diet to find food that fits.</p>
       </div>
+      <button
+        #cartToggle
+        type="button"
+        class="cart-toggle"
+        *ngIf="smallScreen()"
+        [attr.aria-expanded]="cartOpen()"
+        aria-controls="cart-panel"
+        (click)="toggleCart()"
+      >
+        Cart <span>{{ cart.count() }}</span>
+      </button>
     </header>
 
     <p class="error-notice" role="alert" *ngIf="conversationError()">{{ conversationError() }}</p>
@@ -20,20 +31,45 @@
       aria-relevant="additions text"
       [attr.aria-busy]="loading()"
     >
-      <article *ngFor="let message of messages()" [class.user]="message.role === 'user'" [class.error]="message.isError" class="message">
+      <article
+        *ngFor="let message of messages()"
+        [class.user]="message.role === 'user'"
+        [class.error]="message.isError"
+        class="message"
+      >
         <div class="message-avatar" aria-hidden="true">{{ message.role === 'assistant' ? 'TG' : 'YO' }}</div>
         <div class="message-body" [attr.role]="message.isError ? 'alert' : null">
           <p>{{ message.text }}</p>
-          <div class="trace" *ngIf="message.trace?.length">
-            <span *ngFor="let step of message.trace" [class.error]="step.status === 'error'">
-              <i></i>{{ step.tool }}
-            </span>
+          <div class="food-results" *ngIf="message.dishes?.length">
+            <article class="food-card" *ngFor="let dish of message.dishes">
+              <div class="food-card-details">
+                <h2>{{ dish.name }}</h2>
+                <p class="food-price">{{ dish.price | inrCurrency }}</p>
+                <p class="food-meta">
+                  <span>{{ dish.restaurant.name }}</span>
+                  <span>★ {{ dish.restaurant.rating | number:'1.1-1' }} rating</span>
+                  <span>{{ dish.etaMinutes }} min delivery</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                class="add-to-cart"
+                [disabled]="addingDishId() !== null"
+                [attr.aria-label]="'Add ' + dish.name + ' to cart'"
+                (click)="addDish(dish.id, dish.name)"
+              >
+                {{ addingDishId() === dish.id ? 'Adding…' : 'Add to cart' }}
+              </button>
+            </article>
+          </div>
+          <div class="safety-notices" *ngIf="message.safetyWarnings?.length">
+            <p *ngFor="let warning of message.safetyWarnings">{{ warning }}</p>
           </div>
         </div>
       </article>
       <div class="loading-message" role="status" *ngIf="loading()">
         <span class="loading-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>Genie is searching…</span>
+        <span>Finding food...</span>
       </div>
     </div>
 
@@ -55,10 +91,32 @@
     </form>
   </section>
 
-  <aside class="cart-panel" aria-labelledby="cart-title">
+  <button
+    type="button"
+    class="cart-backdrop"
+    *ngIf="smallScreen() && cartOpen()"
+    aria-label="Close cart"
+    (click)="closeCart()"
+  ></button>
+
+  <aside
+    id="cart-panel"
+    class="cart-panel"
+    [class.is-open]="cartOpen()"
+    [attr.aria-hidden]="smallScreen() && !cartOpen() ? 'true' : null"
+    [attr.inert]="smallScreen() && !cartOpen() ? '' : null"
+    aria-labelledby="cart-title"
+  >
     <header class="cart-header">
       <h2 id="cart-title">Your cart</h2>
       <span class="cart-count" aria-label="Items in cart" aria-live="polite">{{ cart.count() }}</span>
+      <button
+        type="button"
+        class="cart-close"
+        *ngIf="smallScreen()"
+        aria-label="Close cart"
+        (click)="closeCart()"
+      >×</button>
     </header>
 
     <div class="cart-loading" role="status" *ngIf="cartLoading()">Loading your cart…</div>

@@ -1,8 +1,33 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  emptyAgentState, extractConstraints, inferDishQuery, resolveDishReference, runToolCallingAgent, strictestDiet
+  emptyAgentState, extractConstraints, hasFoodIntent, inferDishQuery, prioritizeMainMeals,
+  resolveDishReference, runToolCallingAgent, shouldPreferMainMeals, strictestDiet
 } from './agent';
+
+describe('meal recommendations', () => {
+  it('puts main dishes before snacks and desserts for meal requests', () => {
+    const dishes = [
+      { name: 'Chocolate Brownie' },
+      { name: 'Medu Vada' },
+      { name: 'Rasmalai' },
+      { name: 'Idli Sambar' },
+      { name: 'Bhel Puri' },
+      { name: 'Paneer Biryani' }
+    ];
+
+    assert.deepEqual(
+      prioritizeMainMeals(dishes, 'Show vegetarian meals under ₹300', (dish) => dish.name)
+        .map((dish) => dish.name),
+      ['Idli Sambar', 'Paneer Biryani']
+    );
+    assert.deepEqual(prioritizeMainMeals(dishes, 'Show vegetarian food', (dish) => dish.name), dishes);
+    assert.equal(shouldPreferMainMeals('make it spicy', true), true);
+    assert.equal(shouldPreferMainMeals('show me desserts', true), false);
+    assert.equal(shouldPreferMainMeals('find Bhel Puri', true), false);
+    assert.equal(hasFoodIntent('meals under 300'), true);
+  });
+});
 
 describe('persistent conversational constraints', () => {
   it('retains diet, allergens, budget, and ETA across follow-ups', () => {
