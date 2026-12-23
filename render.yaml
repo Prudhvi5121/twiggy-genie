@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npx prisma generate
+    startCommand: npm run db:deploy && npm run server:start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        value: file:/tmp/twiggy-genie.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_PROVIDER
+        value: openrouter
+      - key: AI_MODEL
+        value: openai/gpt-4o-mini

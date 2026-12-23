@@ -11,6 +11,7 @@
     "server:start": "tsx server/src/index.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy && npm run db:seed",
     "db:seed": "tsx server/src/seed.ts",
     "dev": "concurrently -n web,api -c cyan,green \"npm start\" \"npm run server\"",
     "eval": "tsx server/src/evaluate.ts",

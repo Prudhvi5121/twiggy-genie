@@ -168,5 +168,5 @@ The fallback mode is active when no provider key is configured. The real OpenRou
 
 ## Production deployment
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the verified deployment configuration. Deployment is not automatic and requires a hosted PostgreSQL database plus separately configured frontend and backend URLs.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render Blueprint and setup instructions. The included free-tier service uses ephemeral SQLite storage; users, carts, conversations, and orders are not guaranteed to survive service restarts or redeploys. Use persistent storage before handling real customer data. The frontend and backend also need same-origin routing or a configured production API URL when hosted separately.
 
